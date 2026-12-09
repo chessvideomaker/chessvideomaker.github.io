@@ -168,6 +168,7 @@ details.more>.crowns{margin:6px 0 10px}
 #moves i.g{display:inline-grid;place-items:center;min-width:17px;height:17px;padding:0 3px;margin-left:4px;border-radius:9px;background:var(--g);color:#fff;font:800 10px/1 "Libre Franklin",sans-serif;vertical-align:1px;box-shadow:0 0 0 1px rgb(0 0 0/.25)}
 #gradeMsg{margin:0 0 8px;min-height:0}
 #gradeMsg:empty{display:none}
+#worldInterro{white-space:normal;line-height:1.1;hyphens:manual} /* the one long world name breaks at its hyphen instead of being cut off */
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}
@@ -237,6 +238,7 @@ details.more>.crowns{margin:6px 0 10px}
     <button id="worldCity" aria-pressed="false" title="The table in a plaza between glass towers on an overcast day (a real 360 photo)">City</button>
     <button id="worldYin" aria-pressed="false" title="The board floating in a black-and-white yin-yang dimension; the yin-yangs turn with whoever's move it is">Yin-Yang</button>
     <button id="worldHeaven" aria-pressed="false" title="The board floating high above a sea of clouds in warm afternoon sun (a real sky photo)">Clouds</button>
+    <button id="worldInterro" aria-pressed="false" title="The board on a steel table in an interrogation room, under one overhead light, with a one-way mirror">Interro&shy;gation</button>
   </div>
 
   <h2>Record</h2>
@@ -308,6 +310,7 @@ import {SMAAPass} from 'three/addons/postprocessing/SMAAPass.js';
 import {mergeVertices,mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {GroundedSkybox} from 'three/addons/objects/GroundedSkybox.js';
+import {Reflector} from 'three/addons/objects/Reflector.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {FontLoader} from 'three/addons/loaders/FontLoader.js';
 import {TextGeometry} from 'three/addons/geometries/TextGeometry.js';
@@ -1047,6 +1050,7 @@ function rebuildPieces(){endReach();land();clearFx(); // finish any move in flig
 $('flip').onclick=()=>{flipped=!flipped;flipTable();camHome();drawMarks()};
 $('hd').onclick=()=>{if(!composer)return;hd=!hd;$('hd').setAttribute('aria-pressed',hd);
   sun.shadow.mapSize.setScalar(hd?4096:2048);sun.shadow.map?.dispose();sun.shadow.map=null;
+  for(const r of Object.values(built))for(const l of r.userData.shadowLights??[]){l.shadow.mapSize.setScalar(hd?l.userData.map:l.userData.map/2);l.shadow.map?.dispose();l.shadow.map=null}
   for(const mt of [mats.w,mats.b,toon.w,toon.b,topMat,sideMat])mt.needsUpdate=true};
 if(!composer){$('hd').disabled=true;$('hd').setAttribute('aria-pressed','false');$('hd').title='High quality is not available in this browser'}
 
@@ -2792,7 +2796,18 @@ const WORLD={room:{table:true,fog:[0x000000,32,80],hemiGround:0x2a1c12,rim:[0xbf
   heaven:{photo:{file:'worlds/heaven.jpg',view:.56,sunU:.603,sunEl:48},fog:[0xdfe6ee,300,1000],hemiSky:0xcfe0ff,hemiGround:0xece2d2,
     rim:[0xffe4bc,.7],sun:[0xffe6c4,2.8],warm:[0xffd090,0],envK:.9,fish:false,
     clouds:{base:-55,amp:24,radius:520,scale:.026,wind:[.32,.11],haze:450,sun:[1,.83,.62],sunK:1,sky:[.12,.16,.32],deck:[.85,.82,.78],
-      grade:[1.035,1,.95],lift:1.3,dome:500,octaves:8,wisps:[[-35.5,.15,0],[-32,.08,37]]}}};
+      grade:[1.035,1,.95],lift:1.3,dome:500,octaves:8,wisps:[[-35.5,.15,0],[-32,.08,37]]}},
+  // interro: a police interview room. A steel table bolted to a VCT floor, painted block walls, one overhead LED troffer
+  // (key: its spot, with shadows), a one-way mirror behind the player (reveal backdrop) and the door opposite (flipped reveal).
+  // ownTable: hides the wooden table (the steel one is the world's own); sunShadow:false: the troffer's spot casts instead;
+  // maxD: orbit limit so a real 3.7 m room holds the camera; mirror:'reflector'|'glass' (glass: a static dark pane, no second render);
+  // room: half width, height (u) and tableH, the floor-to-tabletop height (14.7 u = 73.5 cm; the world's own floor, not floorY); maxPolar: orbit limit that keeps the camera above the chair backs; key: the spot (I in candela, focus: shadow frustum share of the cone, map: shadow map size with HD on, half with it off);
+  // glass: the mirror's extent on the +z wall, its tint (overlay blend: 0x9a9ea4 keeps about 60% of the room, a half-silvered pane) and its render-target scale of the drawing buffer (resVid while recording); door: its hinge-side x on the -z wall
+  interro:{table:true,ownTable:true,fish:false,sunShadow:false,maxD:30,maxPolar:1.2,mirror:'reflector',
+    fog:[0x121314,90,260],hemiSky:0x9fa59c,hemiGround:0x3c3d39,rim:[0xd3deea,.12],sun:[0xf2f4ee,0],warm:[0xe9dfcf,4],envK:.6,
+    room:{half:37,height:55.5,tableH:14.7},
+    key:{color:0xf4f6f0,I:3900,pos:[0,40,3],angle:1.25,penumbra:.8,focus:.6,map:2048,radius:8,near:30,far:80},
+    glass:{x:[-31,-3],y:[4.34,24.34],color:0x9a9ea4,res:.4,resVid:.35},door:{x:8}}};
 let world='room',floating=false; // floating: no table, the board floats on its own (set by setWorld)
 const built={}; // world -> its group of scenery, made the first time the world is chosen; hidden, not thrown away, when another is
 const SKY_FRAG=`
@@ -3223,23 +3238,232 @@ function buildHeaven(C,key){
   }).catch(e=>console.warn('World photo unavailable',P.file,e));
   root.userData.update=dt=>{U.uT.value+=Math.min(dt,.1)}; // accumulated: no jump on the hour
   return root}
+/* ---------- interrogation room: a police interview room, all procedural (canvas textures), at a real room's size (3.7 x 3.7 m, 2.7 m
+   ceiling). Painted block walls, vinyl tile floor, a steel table bolted down, two moulded chairs, one LED troffer (a spot standing in for
+   it is the key light, with shadows), a one-way mirror behind the player (the reveal looks at it) and the steel door opposite (the flipped reveal) ---------- */
+const seeded=(s=1)=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}; // mulberry32: the same room every time
+// value noise on an n x n lattice that wraps (sampled in lattice units, u,v >= 0), so a texture made from it tiles
+const latNoise=(n,rand)=>{const t=Float32Array.from({length:n*n},rand);return(u,v)=>{const x=Math.floor(u),y=Math.floor(v),fx=u-x,fy=v-y,sx=fx*fx*(3-2*fx),sy=fy*fy*(3-2*fy),
+  x0=x%n,y0=y%n,x1=(x0+1)%n,y1=(y0+1)%n,a=t[y0*n+x0],b=t[y0*n+x1],c=t[y1*n+x0],e=t[y1*n+x1];return a+(b-a)*sx+(c-a+(a-b-c+e)*sx)*sy}};
+// a height field (w*h, 0..1) to a tangent-space normal map: Sobel, wrapping at the edges so a tiling texture stays seamless; s = bump strength.
+// Canvas rows run down while v runs up (flipY), hence +dy for the green channel
+function heightToNormal(hf,w,h,s){const cv=mkCv(w,h),g=cv.getContext('2d'),id=g.createImageData(w,h),d=id.data;
+  for(let y=0;y<h;y++){const u=((y+h-1)%h)*w,m=y*w,b=((y+1)%h)*w;
+    for(let x=0;x<w;x++){const l=(x+w-1)%w,r=(x+1)%w,dx=hf[u+r]+2*hf[m+r]+hf[b+r]-hf[u+l]-2*hf[m+l]-hf[b+l],dy=hf[b+l]+2*hf[b+x]+hf[b+r]-hf[u+l]-2*hf[u+x]-hf[u+r],
+      nx=-dx*s,ny=dy*s,k=127.5/Math.sqrt(nx*nx+ny*ny+1),i=4*(m+x);d[i]=127.5+nx*k;d[i+1]=127.5+ny*k;d[i+2]=127.5+k;d[i+3]=255}}
+  g.putImageData(id,0,0);return cv}
+function buildInterro(C,key){
+  const root=new THREE.Group();root.visible=false;scene.add(root);
+  const R=C.room,hw=R.half,fy=tableY-R.tableH,cy=fy+R.height,T=2*hw/6 /* a 2 ft ceiling tile: six to a side */,rand=seeded(1977),rr=(a,b)=>a+rand()*(b-a),sm=THREE.MathUtils.smoothstep,V=(...p)=>new THREE.Vector3(...p);
+  const tx=(cv,srgb=true,rx=1,ry=rx)=>{const t=canvasTex(cv,srgb);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);return t};
+  const img=(w,h,f)=>{const cv=mkCv(w,h),g=cv.getContext('2d'),id=g.createImageData(w,h);for(let y=0;y<h;y++)for(let x=0;x<w;x++)f(x,y,id.data,4*(y*w+x));g.putImageData(id,0,0);return cv};
+  const box=(w,h,d,x,y,z)=>new THREE.BoxGeometry(w,h,d).translate(x,y,z),
+    cyl=(r0,r1,h,n,x,y,z,ax)=>{const g=new THREE.CylinderGeometry(r0,r1,h,n);if(ax==='z')g.rotateX(H);if(ax==='x')g.rotateZ(H);return g.translate(x,y,z)};
+  // one draw per material: every part goes non-indexed into one geometry. Walls, floor and ceiling only receive shadows
+  const add=(gs,m,cast=false,recv=true)=>{const o=new THREE.Mesh(Array.isArray(gs)?mergeGeometries(gs.map(g=>g.index?g.toNonIndexed():g)):gs,m);o.castShadow=cast;o.receiveShadow=recv;root.add(o);return o};
+  const rect=(w,d,r)=>{const s=new THREE.Shape();s.moveTo(-w+r,-d);s.lineTo(w-r,-d);s.quadraticCurveTo(w,-d,w,-d+r);s.lineTo(w,d-r);s.quadraticCurveTo(w,d,w-r,d);
+    s.lineTo(-w+r,d);s.quadraticCurveTo(-w,d,-w,d-r);s.lineTo(-w,-d+r);s.quadraticCurveTo(-w,-d,-w+r,-d);return s};
+  const st=[],pc=[],pt=[],wh=[],rb=[],shells=[]; // stainless, powder coat, painted steel, white fixtures, black rubber, chair shells
+  let wallMat,steel;
+  // brushed stainless: streaks run along x (the anisotropy follows uv u, which on the top is x); roughness .40-.52 (a #4 finish),
+  // fingerprints only a faint .50 so they do not glow as wide highlight pools
+  {const sC=mkCv(1024,512),g=sC.getContext('2d');g.fillStyle='rgb(118,118,118)';g.fillRect(0,0,1024,512);
+    for(let k=0;k<3000;k++){const v=rr(.40,.52)*255|0;g.fillStyle=`rgba(${v},${v},${v},.6)`;g.fillRect(rr(-200,1024),rr(0,512),rr(80,600),rr(.5,1.6))}
+    for(let k=0;k<8;k++){const e=k&1,x=e?rr(60,964):(k&2?rr(20,90):rr(934,1004)),y=e?(k&2?rr(20,80):rr(432,492)):rr(60,452),r=rr(30,70),gr=g.createRadialGradient(x,y,0,x,y,r); // smudges near the edges
+      gr.addColorStop(0,'rgba(128,128,128,.35)');gr.addColorStop(1,'rgba(128,128,128,0)');g.fillStyle=gr;g.fillRect(x-r,y-r,2*r,2*r)}
+    const sT=tx(sC,false,1/TW,1/TD);sT.offset.set(.5,.5);
+    steel=new THREE.MeshPhysicalMaterial({color:0xb9bdc1,metalness:1,roughness:1,roughnessMap:sT,anisotropy:.8})}
+
+  // painted concrete block: 1024² = 16 u (80 cm) square, 2 blocks x 4 courses of 8 x 4 u (40 x 20 cm) in running bond, concave joints,
+  // semi-gloss enamel (shiny faces, duller joints). uv is in units of 16 u from the floor, so the first course sits on it
+  {const N=1024,n1=latNoise(32,rand),n2=latNoise(128,rand),tint=Array.from({length:8},()=>1+rr(-.03,.03)),pore=new Float32Array(N*N),hf=new Float32Array(N*N);
+    for(let k=0;k<6000;k++){const px=rr(0,N)|0,py=rr(0,N)|0,r=rr(.8,2.6),dp=rr(.2,.7);
+      for(let y=-3;y<=3;y++)for(let x=-3;x<=3;x++){const q=Math.hypot(x,y);if(q<r){const i=((py+y+N)%N)*N+(px+x+N)%N;pore[i]=Math.max(pore[i],dp*(1-q/r))}}}
+    const aC=mkCv(N),rC=mkCv(N),aI=aC.getContext('2d').createImageData(N,N),rI=rC.getContext('2d').createImageData(N,N),a=aI.data,ro=rI.data;
+    for(let y=0;y<N;y++){const row=y>>8,yy=y&255,off=row&1?256:0;
+      for(let x=0;x<N;x++){const xx=(x+off)&511,blk=row*2+((x+off)>>9&1),dj=Math.min(yy,256-yy,xx,512-xx),i=y*N+x,j=4*i,
+        n=n1(x/32,y/32)*.65+n2(x/8,y/8)*.35,jm=Math.exp(-dj*dj/8),k=tint[blk]*(.97+.06*n)*(1-.25*pore[i])*(1-.07*jm);
+        hf[i]=.6+.12*n-.5*jm-.35*pore[i];a[j]=169*k;a[j+1]=171*k;a[j+2]=159*k;a[j+3]=255;
+        ro[j]=ro[j+1]=ro[j+2]=(dj<6.4?.78:.45+.04*(n-.5))*255;ro[j+3]=255}}
+    aC.getContext('2d').putImageData(aI,0,0);rC.getContext('2d').putImageData(rI,0,0);
+    wallMat=new THREE.MeshStandardMaterial({map:tx(aC),normalMap:tx(heightToNormal(hf,N,N,1.2),false),normalScale:new THREE.Vector2(.7,.7),roughnessMap:tx(rC,false),vertexColors:true})}
+  // the walls: four grids, 1 u apart, with rows exactly at the paint line (1.1 m) and the stripe above it, so both stay crisp.
+  // The two-tone paint and the grime are vertex colours (a multiplier on the block's own off-white), which hold under direct light where an aoMap would not
+  {const cW=new THREE.Color(0x5d645b),cS=new THREE.Color(0x464b44),cU=new THREE.Color(0xa9ab9f),sn=latNoise(64,rand),
+      ys=[-.5,...Array.from({length:55},(_,k)=>k).filter(k=>k!==22&&k!==23),21.99,22.01,22.99,23.01,54.5].sort((a,b)=>a-b),
+      // each wall from inside: s runs to the viewer's right
+      walls=[[s=>[s,-hw],[0,0,1]],[s=>[-s,hw],[0,0,-1]],[s=>[-hw,-s],[1,0,0]],[s=>[hw,s],[-1,0,0]]],P=[],N=[],U=[],Cl=[],I=[],n=2*hw+1;
+    walls.forEach(([at,nm],w)=>{const v0=P.length/3;
+      for(const hy of ys)for(let s=-hw;s<=hw;s++){const[x,z]=at(s),y=fy+hy,m=hy<22?cW:hy<23?cS:cU,
+        k=(1-.2*(1-sm(hy,0,6)))                                                       // the lowest 30 cm: mop water and shoes
+          *(1-.14*sm(y,-4.6,-4)*(1-sm(y,-1,-.4))*sm(sn((s+hw)*.7+w*16,3.5),.35,.75))   // chair backs knocked against the paint
+          *(1-.15*(1-sm(hw-Math.abs(s),0,3)))*(1-.15*(1-sm(R.height-hy,0,3)))           // grime gathers in the corners and along the ceiling
+          *(w===0?1-.2*Math.exp(-((x-28.8)**2)/4-((hy-21.5)**2)/10):1)                   // hands beside the door's lever and the light switch
+          *(w===2?1-.14*sm(hy,35,40)*(1-sm(hy,43.2,43.7))*sm(sn(z*2.2+40,9),.45,.7)*sm(z,-18.5,-17)*(1-sm(z,-3,-1.5)):1); // dust streaks under the return grille
+        P.push(x,y,z);N.push(...nm);U.push((s+hw)/16,hy/16);Cl.push(m.r/cU.r*k,m.g/cU.g*k,m.b/cU.b*k)}
+      for(let j=0;j<ys.length-1;j++)for(let i=0;i<n-1;i++){const a=v0+j*n+i;I.push(a,a+1,a+n+1,a,a+n+1,a+n)}});
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));
+    g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setAttribute('color',new THREE.Float32BufferAttribute(Cl,3));g.setIndex(I);add(g,wallMat)}
+  // rubber cove base, 10 cm, stopping at the door frame
+  rb.push(box(2*hw,2,.15,0,fy+1,hw-.075),box(.15,2,2*hw,-hw+.075,fy+1,0),box(.15,2,2*hw,hw-.075,fy+1,0),box(hw+C.door.x-1,2,.15,(C.door.x-1-hw)/2,fy+1,-hw+.075),
+    box(hw-C.door.x-19.3,2,.15,(hw+C.door.x+19.3)/2,fy+1,-hw+.075));
+
+  // vinyl composition tile: 2048² = 8 x 8 tiles of 6 u (30 cm), grey with darker and lighter chips, a few darker replacement tiles, hairline joints
+  {const F=2048,chip=latNoise(512,rand),fine=latNoise(1024,rand),tc=Array.from({length:64},()=>{if(rand()<.06)return[106,108,102];const t=1+rr(-.04,.04);return[123*t,124*t,120*t]});
+    const fA=img(F,F,(x,y,d,i)=>{const t=tc[(y>>8)*8+(x>>8)],c=chip(x/4,y/4),k=(c>.78?1.16:c<.24?.86:1)*(.96+.08*fine(x/2,y/2))*((x&255)===0||(y&255)===0?.72:1);
+      d[i]=t[0]*k;d[i+1]=t[1]*k;d[i+2]=t[2]*k;d[i+3]=255});
+    const hf=new Float32Array(1024*1024);for(let y=0;y<1024;y++)for(let x=0;x<1024;x++){const e=Math.min(x&255,256-(x&255),y&255,256-(y&255));hf[y*1024+x]=1-.8*Math.exp(-e*e/1.5)}
+    // roughness over the whole floor, not tiled: waxed, worn dull along the walk from the door to each chair and where the chairs are dragged
+    const fr=mkCv(512),g=fr.getContext('2d'),px=(x,z)=>[(x+hw)/(2*hw)*512,(z+hw)/(2*hw)*512];
+    g.fillStyle='rgb(89,89,89)';g.fillRect(0,0,512,512);g.filter='blur(10px)';g.lineCap=g.lineJoin='round';g.strokeStyle='rgba(153,153,153,.75)';
+    const walk=(pts,w)=>{g.lineWidth=w;g.beginPath();pts.forEach((p,i)=>i?g.lineTo(...px(...p)):g.moveTo(...px(...p)));g.stroke()};
+    walk([[17,-36],[15,-27],[8,-19],[-2,-16]],38);walk([[17,-36],[16,-24],[13,-9],[12,6],[6,15],[0,17]],34);
+    g.lineWidth=22;for(const[x,z,a0]of[[-3,-11,-.85],[0,12.5,.15]]){g.beginPath();g.arc(...px(x,z),32,a0*Math.PI,(a0+.7)*Math.PI);g.stroke()}
+    const fg=new THREE.PlaneGeometry(2*hw,2*hw,64,64).rotateX(-H),p=fg.attributes.position,col=[];
+    for(let k=0;k<p.count;k++){const x=p.getX(k),z=p.getZ(k),u=(1-sm(Math.abs(x),7,10))*(1-sm(Math.abs(z),6.5,9.5)),e=Math.min(hw-Math.abs(x),hw-Math.abs(z)),
+      v=(1-.18*u)*(1-.2*(1-sm(e,0,2.5)));col.push(v,v,v)} // darker under the table and along the cove
+    fg.setAttribute('color',new THREE.Float32BufferAttribute(col,3));fg.translate(0,fy,0);
+    add(fg,new THREE.MeshStandardMaterial({map:tx(fA,true,2*hw/48),normalMap:tx(heightToNormal(hf,1024,1024,1),false,2*hw/24),normalScale:new THREE.Vector2(.3,.3),
+      roughnessMap:tx(fr,false),vertexColors:true}))}
+
+  // ceiling: 2 x 2 ft lay-in mineral tiles (12.33 u) on a white T-bar grid, laid out from the troffer so it drops into the grid whole
+  {const n=latNoise(64,rand),hf=new Float32Array(512*512),dip=new Float32Array(512*512);
+    for(let k=0;k<1400;k++){let x=rr(0,512),y=rr(0,512),a=rr(0,6.3);const len=rr(4,16)|0;for(let q=0;q<len;q++){a+=rr(-.9,.9);x+=Math.cos(a)*1.3;y+=Math.sin(a)*1.3;dip[((y|0)&511)*512+((x|0)&511)]=rr(.4,.8)}} // fissures
+    for(let k=0;k<3500;k++)dip[(rr(0,512)|0)*512+(rr(0,512)|0)]=rr(.5,1); // pinholes
+    const tA=img(512,512,(x,y,d,i)=>{const e=Math.min(x,511-x,y,511-y),b=sm(e,0,9),q=y*512+x,v=n(x/8,y/8);hf[q]=.4+.5*b+.06*v-.35*dip[q];
+      const k=(.96+.06*v)*(1-.22*dip[q])*(.9+.1*b);d[i]=216*k;d[i+1]=214*k;d[i+2]=207*k;d[i+3]=255}); // a tegular edge: bevelled into the grid
+    const cg=new THREE.PlaneGeometry(2*hw,2*hw).rotateX(H).translate(0,cy,0),p=cg.attributes.position,uv=cg.attributes.uv;
+    for(let k=0;k<p.count;k++)uv.setXY(k,p.getX(k)/T+.5,(p.getZ(k)-3)/T); // tile edges at x = +-T/2 and z = 3 + kT, round the troffer
+    add(cg,new THREE.MeshStandardMaterial({map:tx(tA),normalMap:tx(heightToNormal(hf,512,512,1.5),false),normalScale:new THREE.Vector2(.4,.4),roughness:.95}),false,false).userData.noAO=true;
+    for(let k=-3;k<3;k++){wh.push(box(.45,.14,2*hw,(k+.5)*T,cy-.07,0));const z=3+k*T;if(z>-hw)wh.push(box(2*hw,.14,.45,0,cy-.07,z))}
+    wh.push(box(2*hw,.14,.6,0,cy-.07,hw-.3),box(2*hw,.14,.6,0,cy-.07,-hw+.3),box(.6,.14,2*hw,hw-.3,cy-.07,0),box(.6,.14,2*hw,-hw+.3,cy-.07,0)); // wall angle
+    // the 2 x 4 LED troffer over the table: a white frame round a prismatic lens
+    wh.push(box(T,.4,.6,0,cy-.2,3+T-.3),box(T,.4,.6,0,cy-.2,3-T+.3),box(.6,.4,2*T,T/2-.3,cy-.2,3),box(.6,.4,2*T,-T/2+.3,cy-.2,3));
+    const dC=mkCv(256),dg=dC.getContext('2d');dg.fillStyle='#d4d8de';dg.fillRect(0,0,256,256);
+    for(let y=8;y<256;y+=16)for(let x=8;x<256;x+=16){const gr=dg.createRadialGradient(x,y,0,x,y,7);gr.addColorStop(0,'#fff');gr.addColorStop(1,'rgba(255,255,255,0)');dg.fillStyle=gr;dg.fillRect(x-8,y-8,16,16)}
+    const lens=new THREE.Mesh(new THREE.PlaneGeometry(T-1.2,2*T-1.2).rotateX(H),new THREE.MeshBasicMaterial({color:new THREE.Color(0xf4f7ff).multiplyScalar(3.5),map:tx(dC,true,3,6)}));
+    lens.position.set(0,cy-.32,3);lens.userData.noAO=true;root.add(lens);
+    // supply diffuser (square cone louvres), smoke detector and a sprinkler head, each in a tile's middle
+    for(let k=0;k<4;k++){const s=12-2.7*k,y=cy-.12-.22*k,x0=-2*T,z0=3-1.5*T;wh.push(box(s,.12,.4,x0,y,z0+s/2-.2),box(s,.12,.4,x0,y,z0-s/2+.2),box(.4,.12,s,x0+s/2-.2,y,z0),box(.4,.12,s,x0-s/2+.2,y,z0))}
+    wh.push(box(1.6,.1,1.6,-2*T,cy-1,3-1.5*T),cyl(1.4,1.3,.7,32,T,cy-.35,3-1.5*T));
+    st.push(cyl(.55,.55,.1,20,-T,cy-.05,3+1.5*T),cyl(.12,.12,.6,10,-T,cy-.4,3+1.5*T),cyl(.36,.36,.05,16,-T,cy-.72,3+1.5*T))}
+
+  // the steel table, in the world's own group (a child of the wooden table would be taken for a drifting card): same footprint as the
+  // wooden one, its top face exactly at tableY so the cards still rise through it; legs bolted to the floor through flanges
+  {const ty=tableY,sy=ty-.8,lx=TW/2-1.7,lz=TD/2-1.7,L=ty-.2-fy;
+    st.push(new THREE.ExtrudeGeometry(rect(TW/2-.04,TD/2-.04,.3),{depth:.12,bevelEnabled:true,bevelThickness:.04,bevelSize:.04,bevelSegments:3,curveSegments:8}).rotateX(-H).translate(0,ty-.16,0),
+      box(TW-.08,1.2,.08,0,sy,TD/2-.08),box(TW-.08,1.2,.08,0,sy,-TD/2+.08),box(.08,1.2,TD-.24,TW/2-.08,sy,0),box(.08,1.2,TD-.24,-TW/2+.08,sy,0), // skirt
+      box(TW-1.2,.25,1.1,0,ty-.325,3.6),box(TW-1.2,.25,1.1,0,ty-.325,-3.6), // stiffening channels under the top
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[-2,sy,.05],[-1.85,sy,-.45],[-1.4,sy,-.62],[1.4,sy,-.62],[1.85,sy,-.45],[2,sy,.05]].map(([x,y,z])=>V(x,y,z-TD/2+.04)),false,'centripetal'),40,.12,10)); // cuff loop, welded to the suspect's side
+    const bolts=new THREE.InstancedMesh(new THREE.CylinderGeometry(.2,.2,.14,6),steel,16),m=new THREE.Matrix4();let b=0;
+    for(const x of[-lx,lx])for(const z of[-lz,lz]){pc.push(box(1,L,1,x,fy+L/2,z),box(3,.12,3,x,fy+.06,z));
+      for(const dx of[-1.1,1.1])for(const dz of[-1.1,1.1])bolts.setMatrixAt(b++,m.makeTranslation(x+dx,fy+.19,z+dz))} // anchor bolts
+    bolts.castShadow=bolts.receiveShadow=true;root.add(bolts)}
+  // chairs: powder-coated tube frame, moulded shell (seat 45 cm high, back top 85 cm), glides on the feet. Built facing +z, then placed
+  {const bent=(pts,f=.8)=>{const P=pts.map(p=>V(...p)),c=new THREE.CurvePath();let a=P[0]; // straight runs joined by round bends
+      for(let i=1;i<P.length-1;i++){const b=P[i],p1=a.clone().sub(b).setLength(f).add(b),p2=P[i+1].clone().sub(b).setLength(f).add(b);c.add(new THREE.LineCurve3(a,p1));c.add(new THREE.QuadraticBezierCurve3(p1,b,p2));a=p2}
+      c.add(new THREE.LineCurve3(a,P.at(-1)));return new THREE.TubeGeometry(c,64,.25,8)};
+    const cf=[],cs=[],s0=fy+8.3,Rb=16,ab=4.3/Rb,bs=new THREE.Shape();
+    for(const x of[-4.1,4.1]){cf.push(bent([[x,fy+.25,4.3],[x,s0,3.9],[x,s0,-4.3]]),bent([[x,fy+.25,-4.7],[x,s0,-4.3],[x,fy+16.2,-5.9]],.5));
+      cs.push(cyl(.3,.36,.25,12,x,fy+.125,4.3),cyl(.3,.36,.25,12,x,fy+.125,-4.7))}
+    cf.push(cyl(.2,.2,8.2,8,0,s0,3.9,'x'),cyl(.2,.2,8.2,8,0,fy+3.2,-4.55,'x'),cyl(.2,.2,8.2,8,0,fy+15.6,-5.78,'x'));
+    cs.push(new THREE.ExtrudeGeometry(rect(4.35,4.35,1.3),{depth:.25,bevelEnabled:true,bevelThickness:.15,bevelSize:.15,bevelSegments:2,curveSegments:6}).rotateX(-H).translate(0,fy+8.6,0));
+    bs.absarc(0,-Rb,Rb+.3,H-ab,H+ab,false);bs.absarc(0,-Rb,Rb,H+ab,H-ab,true); // the back: a slice of a tube, cupped round the sitter
+    cs.push(new THREE.ExtrudeGeometry(bs,{depth:6.1,bevelEnabled:true,bevelThickness:.1,bevelSize:.1,bevelSegments:2,curveSegments:12}).rotateX(-H).rotateX(-.16).translate(0,fy+10.8,-4.2));
+    const m=new THREE.Matrix4(),place=(x,z,ry)=>{m.makeRotationY(ry).setPosition(x,0,z);for(const g of cf)pc.push(g.clone().applyMatrix4(m));for(const g of cs)shells.push(g.clone().applyMatrix4(m))};
+    place(0,12.5,Math.PI+.06);place(-3,-11,-.21)} // the player's, behind the hero camera; the suspect's, pushed back from the table
+
+  // the steel door (-z wall, the flipped reveal's backdrop): hollow-metal leaf 36 x 84 in, pressed frame, hinges, lever, kick plate, closer, wired-glass lite
+  const dx0=C.door.x,dx1=dx0+18.3,dc=(dx0+dx1)/2,dh=42.7,dz=-hw,lf=dz+.3,gx=dc+3.5;
+  pt.push(box(18.3,dh-.25,.3,dc,fy+.25+(dh-.25)/2,dz+.15),box(1,dh+1,1,dx0-.5,fy+(dh+1)/2,dz+.5),box(1,dh+1,1,dx1+.5,fy+(dh+1)/2,dz+.5),box(dx1-dx0+2,1,1,dc,fy+dh+.5,dz+.5),
+    box(6,1.3,1.4,dx0+4,fy+dh-1.2,lf+.7),box(3.8,.3,.3,dx0+8.6,fy+dh-.5,lf+1.25),box(1.2,.6,.5,dx0+10.4,fy+dh+.5,dz+1.25), // closer, arm, shoe on the head
+    box(4.7,.35,.14,gx,24.17,lf+.07),box(4.7,.35,.14,gx,7.83,lf+.07),box(.35,16,.14,gx-2.17,16,lf+.07),box(.35,16,.14,gx+2.17,16,lf+.07)); // glazing bead
+  st.push(box(16.3,5,.05,dc,fy+2.75,lf+.025),cyl(.6,.6,.25,24,dx1-1.9,fy+20,lf+.125,'z'),cyl(.18,.18,.7,12,dx1-1.9,fy+20,lf+.6,'z'),box(2.6,.32,.32,dx1-3.1,fy+20,lf+.95));
+  for(const y of[4,21,38])st.push(cyl(.28,.28,2.4,12,dx0-.02,fy+y,lf+.25));
+  // beside it: light switch on a surface box, EMT conduit up to a junction box with straps every 10 u, and the thermostat
+  pt.push(box(2.3,3.6,1,30,fy+24,dz+.5),cyl(.22,.22,38-2-(fy+25.8),12,30,(fy+25.8+36)/2,dz+.5),box(4,4,1.6,30,38,dz+.8));
+  for(let y=fy+32;y<36;y+=10)pt.push(box(1,.3,.62,30,y,dz+.31));
+  st.push(box(1.4,2.3,.08,30,fy+24,dz+1.04));wh.push(box(.22,.5,.3,30,fy+24,dz+1.2),box(3.5,2.5,.5,4,fy+27,dz+.25)); // thermostat at 1.35 m
+  // return grille high on the -x wall: angled blades over a black duct
+  pt.push(box(.3,8,.6,-hw+.15,34,-2.3),box(.3,8,.6,-hw+.15,34,-17.7),box(.3,.6,16,-hw+.15,37.7,-10),box(.3,.6,16,-hw+.15,30.3,-10));
+  for(let y=31;y<37.2;y+=.75)pt.push(new THREE.BoxGeometry(.6,.08,14.8).rotateZ(.6).translate(-hw+.3,y,-10));
+  rb.push(box(.05,7,15,-hw+.03,34,-10));
+  // CCTV in the -x/+z corner: a bullet camera on an L bracket, aimed at the table; its red LED stays on (a take must not blink)
+  {const o=new THREE.Object3D();o.position.set(-35,38,35);o.lookAt(0,tableY,0);o.updateMatrix();
+    const cam=[box(2.4,2.4,6,0,-1.5,1.2),box(2.8,.15,7,0,-.15,1.6),cyl(.95,.95,.3,24,0,-1.5,4.35,'z'),new THREE.SphereGeometry(.45,12,8)].map(g=>g.applyMatrix4(o.matrix));
+    pt.push(...cam,box(2.5,3.5,.3,-35,38,hw-.15),box(.6,.6,1.9,-35,38,hw-1.25));
+    const lensM=new THREE.Mesh(new THREE.CircleGeometry(.75,24).translate(0,-1.5,4.51).applyMatrix4(o.matrix),new THREE.MeshStandardMaterial({color:0x050506,roughness:.08}));root.add(lensM);
+    const led=new THREE.Mesh(new THREE.SphereGeometry(.07,8,6).translate(.85,-2.35,4.22).applyMatrix4(o.matrix),new THREE.MeshBasicMaterial({color:new THREE.Color(0xff2a1a).multiplyScalar(3)}));root.add(led)}
+  // two grey-blue fabric acoustic panels on the -x wall (the nearer one edges into the reveal)
+  const fab=img(128,128,(x,y,d,i)=>{const v=226+16*Math.sin(x*1.6)*Math.sin(y*1.6)+rr(-14,14);d[i]=d[i+1]=d[i+2]=v;d[i+3]=255});
+  add([box(1,24,18,-hw+.5,14,21),box(1,24,18,-hw+.5,14,3)],new THREE.MeshStandardMaterial({color:0x5b6470,roughness:1,map:tx(fab,true,6,8)}));
+
+  const pn=latNoise(32,rand),ph=Float32Array.from({length:256*256},(_,i)=>pn((i&255)/8,(i>>8)/8)); // orange peel
+  const powder=new THREE.MeshStandardMaterial({color:0x3d4044,roughness:.55,normalMap:tx(heightToNormal(ph,256,256,3),false,2,2),normalScale:new THREE.Vector2(.2,.2)});
+  const pC=mkCv(256),pg=pC.getContext('2d');pg.fillStyle='#4f5a5f';pg.fillRect(0,0,256,256);
+  for(let k=0;k<2500;k++){const v=rr(-12,12);pg.fillStyle=`rgba(${79+v},${90+v},${95+v},.5)`;pg.fillRect(rr(0,256),rr(0,256),rr(1,4),rr(1,4))}
+  for(let k=0;k<1100;k++){const e=k%5,t=rr(0,256),d=rr(0,1)**3*7,[x,y]=[[t,d],[d,t],[256-d,t],[t,256-d],[t,256-d]][e]; // edge wear, most along the bottom
+    pg.fillStyle=`rgba(150,155,155,${rr(.25,.7)})`;pg.fillRect(x,y,rr(1,2.5),rr(1,2.5))}
+  const paint=new THREE.MeshStandardMaterial({map:tx(pC),roughness:.5});
+  const wC=mkCv(256),wg=wC.getContext('2d'),grd=wg.createLinearGradient(0,0,0,256);grd.addColorStop(0,'#2a3136');grd.addColorStop(1,'#181d21');wg.fillStyle=grd;wg.fillRect(0,0,256,256);
+  wg.strokeStyle='rgba(170,175,175,.55)';wg.lineWidth=1;wg.beginPath();for(let k=-256;k<512;k+=32){wg.moveTo(k,0);wg.lineTo(k+256,256);wg.moveTo(k,256);wg.lineTo(k+256,0)}wg.stroke(); // the wire mesh, .5 u apart
+  const wired=new THREE.Mesh(new THREE.PlaneGeometry(4,16).translate(gx,16,lf+.01),new THREE.MeshStandardMaterial({map:tx(wC,true,1,4),roughness:.08}));wired.receiveShadow=true;root.add(wired);
+
+  add(st,steel,true);  add(pc,powder,true);add(shells,new THREE.MeshStandardMaterial({color:0x2e3032,roughness:.55}),true);add(pt,paint,true);
+  add(wh,new THREE.MeshStandardMaterial({color:0xe9e8e3,roughness:.55}));add(rb,new THREE.MeshStandardMaterial({color:0x1c1c1c,roughness:.8}));
+
+  // the one-way mirror (+z wall, the reveal's backdrop): a live reflection at a fraction of the drawing buffer (it maps screen space), kept out
+  // of the occlusion and depth-blur passes; Reflector itself skips shadow updates for its own render. 'glass': a static dark pane instead
+  const G=C.glass,gw=G.x[1]-G.x[0],gh=G.y[1]-G.y[0],mx=(G.x[0]+G.x[1])/2,my=(G.y[0]+G.y[1])/2,v2=new THREE.Vector2();
+  const rtSize=()=>{renderer.getDrawingBufferSize(v2);const r=vid?G.resVid:G.res;return[Math.max(1,v2.x*r|0),Math.max(1,v2.y*r|0)]}; // lower while recording: the 1080x1920 frame is the costly one
+  let mirror;
+  if(C.mirror==='reflector'){const[w,h]=rtSize();mirror=new Reflector(new THREE.PlaneGeometry(gw,gh),{textureWidth:w,textureHeight:h,clipBias:.003,color:G.color,multisample:0}); // no MSAA: the half-res sampling and the smudge layer already hide aliasing
+    root.userData.update=()=>{const[w,h]=rtSize(),rt=mirror.getRenderTarget();if(rt.width!==w||rt.height!==h)rt.setSize(w,h)}} // the recording size differs from the window's
+  else mirror=new THREE.Mesh(new THREE.PlaneGeometry(gw,gh),new THREE.MeshStandardMaterial({color:0x0c0d0e,roughness:.05}));
+  mirror.position.set(mx,my,hw-.25);mirror.rotation.y=Math.PI;mirror.castShadow=false;mirror.userData.noAO=mirror.userData.noDOF=true;root.add(mirror);
+  add([box(gw+2.4,1.2,.6,mx,G.y[1]+.6,hw-.3),box(gw+2.4,1.2,.6,mx,G.y[0]-.6,hw-.3),box(1.2,gh,.6,G.x[0]-.6,my,hw-.3),box(1.2,gh,.6,G.x[1]+.6,my,hw-.3)],
+    new THREE.MeshStandardMaterial({color:0xc4c7ca,metalness:1,roughness:.4}),true); // clear anodised aluminium frame
+  {const sC=mkCv(512,366),g=sC.getContext('2d'); // smudges on the glass: palms, fingertips, a wiped arc
+    const blot=(x,y,rx,ry,a)=>{g.save();g.translate(x,y);g.scale(1,ry/rx);const gr=g.createRadialGradient(0,0,0,0,0,rx);gr.addColorStop(0,`rgba(255,255,255,${a})`);gr.addColorStop(1,'rgba(255,255,255,0)');
+      g.fillStyle=gr;g.fillRect(-rx,-rx,2*rx,2*rx);g.restore()};
+    for(let k=0;k<4;k++){const x=rr(80,430),y=rr(170,300);blot(x,y,16,20,.9);for(let f=0;f<4;f++)blot(x-12+f*8,y-26-(f%3)*3,4,6,.8)}
+    for(let k=0;k<14;k++)blot(rr(20,490),rr(20,340),rr(10,40),rr(6,24),rr(.3,.7));
+    g.strokeStyle='rgba(255,255,255,.35)';g.lineWidth=14;g.filter='blur(6px)';g.beginPath();g.arc(300,330,190,-2.6,-1.2);g.stroke();
+    const sm2=new THREE.Mesh(new THREE.PlaneGeometry(gw,gh),new THREE.MeshStandardMaterial({color:0xcfd2d4,map:canvasTex(sC),transparent:true,opacity:.06,depthWrite:false,roughness:1}));
+    sm2.position.set(mx,my,hw-.3);sm2.rotation.y=Math.PI;sm2.userData.noAO=sm2.userData.noDOF=true;root.add(sm2)}
+
+  // the key: a spot in the troffer's place, cone and soft penumbra roughly the panel's Lambertian fall-off (mid-wall about a quarter of the board);
+  // its shadow replaces the sun's (sunShadow:false); focus .6 frames the whole floor (chair backs included), radius 8 on a 2048 map gives
+  // about a .3 u penumbra, near what a 60 x 120 cm panel 2 m up gives. HD off halves the map (root.userData.shadowLights, the hd button)
+  const K=C.key,spot=new THREE.SpotLight(K.color,K.I,0,K.angle,K.penumbra,2);spot.position.set(...K.pos);spot.target.position.set(0,tableY,0);
+  spot.castShadow=true;spot.userData.map=K.map;spot.shadow.mapSize.setScalar(hd?K.map:K.map/2);spot.shadow.focus=K.focus;spot.shadow.radius=K.radius;spot.shadow.bias=-.0002;spot.shadow.normalBias=.02;
+  Object.assign(spot.shadow.camera,{near:K.near,far:K.far});root.add(spot,spot.target);root.userData.shadowLights=[spot];
+  // the room as the pieces' and the steel's reflections see it: block walls, floor, ceiling, the lit panel overhead, the dark mirror
+  const envScene=new THREE.Scene(),eb=new THREE.Mesh(new THREE.BoxGeometry(2*hw,R.height,2*hw),[0x6a6d64,0x6a6d64,0x8a8a86,0x4c4d4a,0x6a6d64,0x6a6d64].map(c=>new THREE.MeshBasicMaterial({color:c,side:THREE.BackSide})));
+  eb.position.y=fy+R.height/2;
+  const el=new THREE.Mesh(new THREE.PlaneGeometry(T,2*T).rotateX(H),new THREE.MeshBasicMaterial({color:new THREE.Color(0xf4f7ff).multiplyScalar(3)}));el.position.set(0,cy-.3,3);
+  const ed=new THREE.Mesh(new THREE.PlaneGeometry(gw,gh),new THREE.MeshBasicMaterial({color:0x111315}));ed.position.set(mx,my,hw-.3);ed.rotation.y=Math.PI;
+  envScene.add(eb,el,ed);root.userData.env=pmrem.fromScene(envScene,0,.1,100).texture;
+  envScene.traverse(o=>{o.geometry?.dispose();[].concat(o.material??[]).forEach(m=>m.dispose())});
+  return root}
 function updateWorld(dt,t){built[world]?.userData.update?.(dt,t)}
 // a world's scenery: its builder, run once. A builder returns its root group (added to the scene, hidden) and may set
 // root.userData.update(dt,t) for each frame it is shown and root.userData.env (an environment map lighting everything while it is)
-const BUILD={dim:buildDimension,yin:buildYin,sea:buildSea,woods:buildPhoto,plains:buildPhoto,city:buildPhoto,heaven:buildHeaven};
-const WORLD_BTN={room:'worldRoom',dim:'worldDim',sea:'worldSea',woods:'worldWoods',plains:'worldPlains',city:'worldCity',yin:'worldYin',heaven:'worldHeaven'};
+const BUILD={dim:buildDimension,yin:buildYin,sea:buildSea,woods:buildPhoto,plains:buildPhoto,city:buildPhoto,heaven:buildHeaven,interro:buildInterro};
+const WORLD_BTN={room:'worldRoom',dim:'worldDim',sea:'worldSea',woods:'worldWoods',plains:'worldPlains',city:'worldCity',yin:'worldYin',heaven:'worldHeaven',interro:'worldInterro'};
+let applyOrbit=()=>{}; // set once the orbit controls exist (the first setWorld runs before them)
 const env0={map:scene.environment,k:scene.environmentIntensity},sunAt0=sun.position.clone();
 function setWorld(k){world=k in WORLD?k:'room';const C={...LIGHT0,...WORLD[world]},float=floating=!C.table;
   if(BUILD[world]&&!built[world])built[world]=BUILD[world](C,world);for(const[w,r]of Object.entries(built))r.visible=w===world;
   const env=built[world]?.userData.env;scene.environment=env??env0.map;scene.environmentIntensity=C.envK??env0.k;
   if(C.photo)photoSun(C.photo,sun.position);else sun.position.copy(sunAt0); // where the light comes from: the photo's own sun, in the photo worlds
-  const fl=scene.getObjectByName('roomFloor');if(fl)fl.visible=world==='room';for(const o of tableParts)o.visible=!float; // without a table (the dimension, the sea, the plains) the board floats on its own
+  const fl=scene.getObjectByName('roomFloor');if(fl)fl.visible=world==='room';for(const o of tableParts)o.visible=!float&&!C.ownTable; // without a table (the dimension, the sea, the plains) the board floats on its own
   fish.visible=C.fish!==false;if(!fish.visible&&fishJump){fishJump=null;land()} // a leap under way when it leaves lands its move at once
   if(mono)mono.enabled=!!C.mono;
   tableCut[0].constant=float?1e4:-tableY; // no tabletop to grow up through: nothing is cut away under it
   scene.fog.color.setHex(C.fog[0]);scene.fog.near=C.fog[1];scene.fog.far=C.fog[2];
   hemi.color.setHex(C.hemiSky);hemi.groundColor.setHex(C.hemiGround);rim.color.setHex(C.rim[0]);rim.intensity=C.rim[1];
-  sun.color.setHex(C.sun[0]);sun.intensity=C.sun[1];warm.color.setHex(C.warm[0]);warm.intensity=C.warm[1];
+  sun.color.setHex(C.sun[0]);sun.intensity=C.sun[1];sun.castShadow=C.sunShadow!==false;if(!sun.castShadow&&sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null}applyOrbit(C);warm.color.setHex(C.warm[0]);warm.intensity=C.warm[1];
   for(const[w,id]of Object.entries(WORLD_BTN))$(id).setAttribute('aria-pressed',String(w===world));lsSet('chess3d-world',world)}
 // with no table under them, the things that sat on it (emblems, plaque, scoresheet, advantage bar) drift: each bobs and tilts on its own
 // rhythm. Only their height and tilt: their side, and their turn for Flip, stay with flipTable
@@ -3279,6 +3503,7 @@ const DRAMA=new Set(['brilliant','great','blunder']); // grades worth a push in
 const controls=new OrbitControls(camera,renderer.domElement);
 Object.assign(controls,{enableDamping:true,dampingFactor:.08,enablePan:false,zoomToCursor:false,rotateSpeed:.6,
   minDistance:CAM.orbit.minD,maxDistance:CAM.orbit.maxD,minPolarAngle:CAM.orbit.minPolar,maxPolarAngle:CAM.orbit.maxPolar});
+applyOrbit=C=>{controls.maxDistance=C.maxD??CAM.orbit.maxD;controls.maxPolarAngle=C.maxPolar??CAM.orbit.maxPolar};applyOrbit({...LIGHT0,...WORLD[world]}); // a world in a real-sized room keeps the camera inside it
 controls.mouseButtons={LEFT:THREE.MOUSE.ROTATE,MIDDLE:THREE.MOUSE.DOLLY,RIGHT:THREE.MOUSE.ROTATE}; // a click without a drag still picks
 controls.touches={ONE:THREE.TOUCH.ROTATE,TWO:THREE.TOUCH.DOLLY_ROTATE};
 // the rig: what the camera shows, as a shot; 'free' = the orbit controls drive it, 'home' = easing back to the hero shot, 'take' = the director
