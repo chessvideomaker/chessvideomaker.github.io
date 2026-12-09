@@ -1585,7 +1585,7 @@ function updateHood(dt,t){
 // line: every move loaded or played, {m,promoT,san}; ply: how many of them are on the board. Undo and rewind keep the rest for redo.
 let line=[],ply=0,startFEN=null,playing=null,lineStart={turn:'w',fm:1};
 // book arrows (see bookMarks): how many plies get them, how many at most, their colour
-const BOOK={plies:3,max:5,c:'B'};
+const BOOK={plies:3,max:5,c:'Y'};
 let bookPlies=+(lsGet('chess3d-book')??BOOK.plies)||0;
 const bookNext=new Map(); // the moves so far ("e4 e5") -> Map(next move -> how many named lines play it)
 
@@ -1607,21 +1607,21 @@ const TRAPS=[
   ['Bishop\'s Opening','1. e4 e5 2. Bc4 Nf6 3. d3 c6 4. Nf3 d5 5. Bb3 Bd6 6. Nc3 dxe4 7. Ng5 O-O 8. Ngxe4 Nxe4 9. Nxe4'],
 ];
 /* the idea of each trap, drawn as it plays: half-move number -> the arrows and circles shown once that move has landed
-   (red: the threat or what is hit, green: the winning idea, yellow: the bait). Written into the line as [%cal]/[%csl] comments */
+   (red: a threat or what it hits; the rest in the usual arrow colour). Written into the line as [%cal]/[%csl] comments */
 const TRAP_IDEAS={
-  'Scholar\'s Mate':{3:'[%cal Gc4f7][%csl Rf7]',5:'[%cal Rh5f7,Gc4f7][%csl Rf7]',6:'[%cal Rh5f7][%csl Rf7]'},
-  'Fool\'s Mate':{2:'[%cal Gd8h4]',3:'[%cal Rd8h4,Rh4e1][%csl Re1]'},
-  'Legal\'s Mate':{6:'[%cal Rg4d1][%csl Yf3]',9:'[%cal Rg4d1,Gc4f7,Gc3d5]',10:'[%cal Gc4f7][%csl Rf7]',12:'[%cal Gc3d5,Ge5d7][%csl Re7]'},
-  'Fried Liver Attack':{7:'[%cal Gg5f7,Gc4f7][%csl Rf7]',10:'[%cal Rg5f7][%csl Rf7]',12:'[%cal Gd1f3]',15:'[%cal Rc3d5,Rf3d5,Rc4d5][%csl Rd5]'},
+  'Scholar\'s Mate':{3:'[%cal Yc4f7][%csl Rf7]',5:'[%cal Rh5f7,Yc4f7][%csl Rf7]',6:'[%cal Rh5f7][%csl Rf7]'},
+  'Fool\'s Mate':{2:'[%cal Yd8h4]',3:'[%cal Rd8h4,Rh4e1][%csl Re1]'},
+  'Legal\'s Mate':{6:'[%cal Rg4d1][%csl Yf3]',9:'[%cal Rg4d1,Yc4f7,Yc3d5]',10:'[%cal Yc4f7][%csl Rf7]',12:'[%cal Yc3d5,Ye5d7][%csl Re7]'},
+  'Fried Liver Attack':{7:'[%cal Yg5f7,Yc4f7][%csl Rf7]',10:'[%cal Rg5f7][%csl Rf7]',12:'[%cal Yd1f3]',15:'[%cal Rc3d5,Rf3d5,Rc4d5][%csl Rd5]'},
   'Blackburne Shilling Trap':{6:'[%cal Yf3e5][%csl Ye5]',8:'[%cal Rg5g2,Rg5e5]',10:'[%cal Rg2h1]',13:'[%cal Rd4f3][%csl Re1]'},
-  'Elephant Trap':{7:'[%cal Rg5d8][%csl Yf6]',11:'[%cal Yg5d8,Gc3d5]',12:'[%cal Gf8b4,Rb4e1][%csl Yd8]',18:'[%csl Gd5]'},
-  'Lasker Trap':{10:'[%cal Re3f2][%csl Rf2]',11:'[%cal Re3f2]',13:'[%cal Gf2g1][%csl Gg1]',16:'[%cal Rg4d1][%csl Rd1]'},
+  'Elephant Trap':{7:'[%cal Rg5d8][%csl Yf6]',11:'[%cal Yg5d8,Yc3d5]',12:'[%cal Yf8b4,Rb4e1][%csl Yd8]',18:'[%csl Yd5]'},
+  'Lasker Trap':{10:'[%cal Re3f2][%csl Rf2]',11:'[%cal Re3f2]',13:'[%cal Yf2g1][%csl Yg1]',16:'[%cal Rg4d1][%csl Rd1]'},
   'Englund Gambit Trap':{8:'[%cal Rb4b2]',10:'[%cal Rb2a1,Rb2c1]',11:'[%cal Yc3b2]',12:'[%cal Rb4e1,Rb2c1][%csl Yc3]',15:'[%cal Rb2c1][%csl Rc1]'},
   'Kieninger Trap':{12:'[%cal Rg4e5,Rc6e5,Re7e5][%csl Re5]',14:'[%cal Re5d3][%csl Rd3]',15:'[%cal Re5d3,Re7e2][%csl Re1]'},
-  'Noah\'s Ark Trap':{16:'[%cal Rc5d4]',17:'[%cal Gd5a8,Gb3f7]',21:'[%cal Gd5a8]',22:'[%cal Rc4b3][%csl Rb3]'},
+  'Noah\'s Ark Trap':{16:'[%cal Rc5d4]',17:'[%cal Yd5a8,Yb3f7]',21:'[%cal Yd5a8]',22:'[%cal Rc4b3][%csl Rb3]'},
   'Fishing Pole Trap':{10:'[%csl Yg4]',12:'[%cal Rh8h1,Rd8h4]',14:'[%cal Rh4h2,Rh8h2][%csl Rh2]',16:'[%cal Rh4h2,Rg3h2][%csl Rh2]'},
-  'Siberian Trap':{12:'[%cal Gc7h2]',16:'[%cal Rc7h2,Rg4h2][%csl Rh2]',17:'[%cal Yh3g4]',18:'[%cal Rd4e2,Rd4f3,Rc7h2][%csl Rh2]',19:'[%cal Rc7h2][%csl Rh2]'},
-  'Bishop\'s Opening':{3:'[%cal Gc4f7][%csl Rf7]',13:'[%cal Gg5f7,Gb3f7][%csl Rf7]'},
+  'Siberian Trap':{12:'[%cal Yc7h2]',16:'[%cal Rc7h2,Rg4h2][%csl Rh2]',17:'[%cal Yh3g4]',18:'[%cal Rd4e2,Rd4f3,Rc7h2][%csl Rh2]',19:'[%cal Rc7h2][%csl Rh2]'},
+  'Bishop\'s Opening':{3:'[%cal Yc4f7][%csl Rf7]',13:'[%cal Yg5f7,Yb3f7][%csl Rf7]'},
 };
 // the trap's line with its idea written in as comments after the moves
 function withIdeas(name,pgn){const ideas=TRAP_IDEAS[name];if(!ideas)return pgn;let n=0;
