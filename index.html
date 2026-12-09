@@ -214,6 +214,7 @@ details.more>.crowns{margin:6px 0 10px}
   <div class="row2 shows" role="group" aria-label="The world around the board">
     <button id="worldRoom" aria-pressed="true" title="The table in a dark room, on a plank floor">Room</button>
     <button id="worldDim" aria-pressed="false" title="The board floating on its own in an alternate dimension">Dimension</button>
+    <button id="worldSea" aria-pressed="false" title="The table sunk to the sea floor, under rippling sunlight">Sea</button>
   </div>
 
   <h2>Record</h2>
@@ -1265,7 +1266,7 @@ function sideSlap(J,T,R){ // returns the turn toward the slap pose (0 = swimming
   if(v<back){const e=fsm(v/back),a=turn(SLAP.whip+(SLAP.wind-SLAP.whip)*e);fish.position.set(J.x,SLAP.y,THREE.MathUtils.lerp(clearZ(a),stageZ,e));return 1}
   const e=fsm((v-back)/(1-back));turn(SLAP.wind);aroundBoard(_st,R,e,fish.position);return 1-e}
 function updateFish(dt,t){
-  const swim=world==='dim',R=swim?swimPose(t):FISH.rest,qBase=swim?swimQ:FISH.qRest;let f=0,squash=0,wag=swim?Math.sin(t*6)*.28:Math.sin(t*2.1)*.12;
+  const swim=world!=='room',R=swim?swimPose(t):FISH.rest,qBase=swim?swimQ:FISH.qRest;let f=0,squash=0,wag=swim?Math.sin(t*6)*.28:Math.sin(t*2.1)*.12;
   // every so often, lying on the floor, it gives a little flop
   const fp=(t%7)/7,flop=!swim&&fp>.86?Math.sin((fp-.86)/.14*Math.PI*3):0;
   fish.position.copy(R);fish.position.y+=Math.max(0,flop)*.35;wag+=flop*.5;
@@ -2614,15 +2615,18 @@ $('plaqueOn').onchange=e=>{plaqueOn=e.target.value==='1';lsSet('chess3d-plaque',
 onOffButton('emblemBtn','chess3d-emblem',v=>emblemRun.on=v,emblemRise);
 onOffButton('soundBtn','chess3d-sound',v=>{SND.on=v;if(sndOut)sndOut.gain.value=v?SND.vol:0},on=>{if(on)cue('clack')});
 
-/* ---------- the world around the table: the dark room (its plank floor), or an alternate dimension ----------
+/* ---------- the world around the table: the dark room (its plank floor), an alternate dimension, or underwater (further down) ----------
    The dimension only has to look enormous. Nearly all of it is one shader on a sphere around the scene that is lit by direction alone,
    so it sits at infinity: a spiral galaxy far below the table, a nebula overhead, a black hole with a spinning disk, a ringed planet
    and stars. Near things give it scale: giant chess pieces drifting at
    every distance (they move against the sky as the camera moves). There the board floats on its own: no table, no floor. Built the
    first time it is chosen. */
+const LIGHT0={hemiSky:0xfff4e0,sun:[0xffeed6,2.6],warm:[0xffb070,18]}; // the room's own light; a world changes only what it names
 const WORLD={room:{fog:[0x000000,32,80],hemiGround:0x2a1c12,rim:[0xbfd4ff,.9]},
-  dim:{fog:[0x0d0622,60,260],hemiGround:0x3a1866,rim:[0xc49bff,1.5],floaters:96,nearest:55}};
-let world='room',dim=null;
+  dim:{fog:[0x0d0622,60,260],hemiGround:0x3a1866,rim:[0xc49bff,1.5],floaters:96,nearest:55},
+  sea:{fog:[0x0b3f55,6,56],hemiSky:0x5cbcd8,hemiGround:0x041a24,rim:[0x5fc4ee,.8],sun:[0xcdf3ff,.3],warm:[0x2f9fb2,3],
+    floorY:-17,caustic:{light:3.2,tiles:9,px:1024,speed:.55},kelp:22,rocks:16,bubbles:110,snow:900,shafts:7}};
+let world='room',dim=null,sea=null;
 const SKY_FRAG=`
 uniform float uT;varying vec3 vW;
 float h31(vec3 p){p=fract(p*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
@@ -2704,20 +2708,116 @@ function buildDimension(){
       flock.children[0].onBeforeRender=()=>{flock.rotation.y=dir*performance.now()/1000*.012;flock.rotation.x=dir*Math.sin(performance.now()/9000)*.05};root.add(flock)}};
   addPieces();
   root.visible=false;scene.add(root);return root}
-function setWorld(k){world=k in WORLD?k:'room';const C=WORLD[world],isDim=world==='dim';
+/* ---------- underwater: the table sunk to a sandy sea floor. Light comes down through a rippling surface: the sky sphere shows the bright
+   window overhead and rays fading into blue; the board floats, no table, the sand far below the fish's swim; a spotlight straight down projects moving caustics (drawn each frame into a small target)
+   onto the board, pieces and sand, with soft shafts hanging in the water. Kelp sways round the edge, rocks, bubbles rising from vents,
+   specks drifting down. Built the first time it is chosen. ---------- */
+const NOISE_GLSL=SKY_FRAG.slice(0,SKY_FRAG.indexOf('vec3 stars')); // uT, vW, hash, value noise and fbm, shared with the dimension's sky
+const SEA_SKY_FRAG=NOISE_GLSL+`
+void main(){
+  vec3 d=normalize(vW-cameraPosition),col;float up=d.y,t=uT;
+  col=mix(vec3(.003,.022,.045),vec3(.018,.13,.2),smoothstep(-.7,.05,up)); // dark below, the blue of the water at the horizon
+  col=mix(col,vec3(.09,.42,.52),smoothstep(.05,.85,up));
+  float a=atan(d.z,d.x),ray=fbm(vec3(a*7.,t*.07,0.))*fbm(vec3(a*15.,t*.05,3.)); // rays down through the water from above
+  col+=vec3(.25,.62,.72)*ray*ray*smoothstep(-.25,.5,up)*smoothstep(1.,.35,up)*1.4;
+  if(up>0.){vec2 s=d.xz/up;float r=length(s); // the surface overhead: a bright rippling window, its waves catching the sun
+    float rip=fbm(vec3(s*1.4,t*.22))*.6+fbm(vec3(s*4.+t*.08,t*.35))*.4,win=smoothstep(1.3,.6,r);
+    col+=vec3(.5,.9,1.)*win*(.35+rip*1.1)+vec3(.85,1.,1.)*pow(rip,5.)*win*3.;
+    col+=vec3(1.,1.,.95)*exp(-r*r*14.)*1.2;}
+  gl_FragColor=vec4(col,1.);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+// moving caustics: the light pattern under waves, tileable (an iterated warp in the style of the well-known water-caustic shaders)
+const CAUSTIC_FRAG=`uniform float uT,uTiles;varying vec2 vUv;
+void main(){vec2 p=mod(vUv*6.28318*uTiles,6.28318)-250.,i=p;float c=1.;
+  for(int n=0;n<5;n++){float t=uT*(1.-3.5/float(n+1));i=p+vec2(cos(t-i.x)+sin(t+i.y),sin(t-i.y)+cos(t+i.x));
+    c+=1./length(vec2(p.x/(sin(i.x+t)/.005),p.y/(cos(i.y+t)/.005)));}
+  c=1.17-pow(c/5.,1.4);float v=clamp(pow(abs(c),8.),0.,1.5);
+  gl_FragColor=vec4(vec3(.1,.25,.3)+vec3(.9,1.,1.)*v*6.,1.);}`;
+function buildSea(){
+  const C=WORLD.sea,root=new THREE.Group(),uT={value:0},floorY=C.floorY,rr=(a,b)=>a+Math.random()*(b-a);
+  const sky=new THREE.Mesh(new THREE.SphereGeometry(150,48,24),new THREE.ShaderMaterial({uniforms:{uT},side:THREE.BackSide,depthWrite:false,
+    vertexShader:'varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',fragmentShader:SEA_SKY_FRAG}));
+  sky.renderOrder=-10;sky.frustumCulled=false;root.add(sky);
+  // the caustics, as a light cookie: a spotlight's map has to cast shadows, which also gives the pieces shadows straight down
+  const cT=new THREE.WebGLRenderTarget(C.caustic.px,C.caustic.px,{type:THREE.HalfFloatType}), /* half float: the lines can be brighter than 1 */cU={uT:{value:0},uTiles:{value:C.caustic.tiles}};
+  const cScene=new THREE.Scene(),cCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
+  cScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({uniforms:cU,vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position,1.);}',fragmentShader:CAUSTIC_FRAG})));
+  const spot=new THREE.SpotLight(0xd8f8ff,C.caustic.light,0,.6,.55,0);spot.position.set(2,34,3);spot.map=cT.texture;
+  spot.castShadow=true;spot.shadow.mapSize.set(2048,2048);spot.shadow.bias=-.0003;spot.shadow.normalBias=.02;spot.shadow.camera.near=10;spot.shadow.camera.far=56;
+  root.add(spot,spot.target);
+  // sand: gentle dunes, flat under the table
+  const sCv=mkCv(512),sc=sCv.getContext('2d');sc.fillStyle='#b9a77e';sc.fillRect(0,0,512,512);
+  for(let k=0;k<26000;k++){const g=150+Math.random()*70|0;sc.fillStyle=`rgba(${g},${g-14},${g-48},.5)`;sc.fillRect(Math.random()*512,Math.random()*512,1.5,1.5)}
+  const sTex=canvasTex(sCv);sTex.wrapS=sTex.wrapT=THREE.RepeatWrapping;sTex.repeat.set(18,18);
+  const sg=new THREE.PlaneGeometry(170,170,90,90).rotateX(-H),P=sg.attributes.position;
+  for(let k=0;k<P.count;k++){const x=P.getX(k),z=P.getZ(k),r=Math.hypot(x,z);
+    P.setY(k,(Math.sin(x*.21+Math.sin(z*.13)*2)*.5+Math.sin(z*.17+x*.05)*.4+Math.sin((x+z)*.6)*.08)*(.5+THREE.MathUtils.smoothstep(r,0,22)))}
+  sg.computeVertexNormals();
+  const sand=new THREE.Mesh(sg,new THREE.MeshStandardMaterial({map:sTex,color:0x8fb2b4,roughness:1}));sand.position.y=floorY;sand.receiveShadow=true;root.add(sand);
+  // rocks, half buried
+  const rockM=new THREE.MeshStandardMaterial({color:0x8a8a74,roughness:1});
+  for(let k=0;k<C.rocks;k++){const g=new THREE.IcosahedronGeometry(1,3),q=g.attributes.position,f=[rr(1,3),rr(1,3),rr(1,3),rr(0,6)];
+    for(let j=0;j<q.count;j++){const x=q.getX(j),y=q.getY(j),z=q.getZ(j),b=1+.18*Math.sin(x*f[0]+f[3])*Math.sin(y*f[1])+.12*Math.sin(z*f[2]*1.7+x)+.05*Math.sin(x*11+y*7)*Math.sin(z*13-y*5)+.025*Math.sin(x*23+z*19+y*29); /* a function of the point, so the faces stay joined */
+      q.setXYZ(j,x*b,y*b*.85,z*b)}g.computeVertexNormals();
+    const m=new THREE.Mesh(g,rockM),a=rr(0,7),r=rr(13,42),sz=rr(.5,2.2);m.scale.set(sz*rr(1,1.6),sz,sz*rr(1,1.4));
+    m.position.set(Math.cos(a)*r,floorY-sz*.25,Math.sin(a)*r);m.rotation.y=rr(0,6);m.receiveShadow=true;root.add(m)}
+  // kelp: tapering ribbons, two crossed per stalk, swaying in the shader (each stalk on its own phase, from where it stands)
+  const kelpM=new THREE.MeshStandardMaterial({color:0x5a5a1e,roughness:.6,side:THREE.DoubleSide,transparent:true,opacity:.92});
+  kelpM.onBeforeCompile=sh=>{sh.uniforms.uT=uT;sh.vertexShader='uniform float uT;\n'+sh.vertexShader.replace('#include <begin_vertex>',
+    `#include <begin_vertex>
+    float ky=position.y,ph=modelMatrix[3][0]*.37+modelMatrix[3][2]*.23;transformed.x*=1.-ky*.75;
+    transformed.x+=sin(uT*.7+ph+ky*2.6)*pow(ky,1.3)*.22*(1.+.4*sin(ky*9.+uT));transformed.z+=cos(uT*.55+ph+ky*2.)*pow(ky,1.4)*.18;`)};
+  const kg=new THREE.PlaneGeometry(1,1,1,28).translate(0,.5,0);
+  for(let k=0;k<C.kelp;k++){const a=rr(0,7),r=rr(19,40),h=rr(10,26),st=new THREE.Group();
+    for(const ry of[0,H]){const m=new THREE.Mesh(kg,kelpM);m.rotation.y=ry;st.add(m)}
+    st.scale.set(rr(1.4,2.4),h,1);st.position.set(Math.cos(a)*r,floorY-.2,Math.sin(a)*r);st.rotation.y=rr(0,6);root.add(st)}
+  // light shafts hanging in the water, round the edge so they never wash over the board
+  const shaftM=new THREE.ShaderMaterial({uniforms:{uT},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,
+    vertexShader:'varying vec2 vUv;varying float vF;void main(){vUv=uv;vec4 w=modelMatrix*vec4(position,1.);vec3 n=normalize(mat3(modelMatrix)*normal);vF=abs(dot(n,normalize(cameraPosition-w.xyz)));gl_Position=projectionMatrix*viewMatrix*w;}',
+    fragmentShader:'uniform float uT;varying vec2 vUv;varying float vF;void main(){float a=smoothstep(0.,.45,vUv.y)*smoothstep(1.,.75,vUv.y)*pow(vF,2.)*(.6+.4*sin(uT*.6+vUv.x*40.));gl_FragColor=vec4(vec3(.45,.85,.95)*a*.16,1.);}'});
+  for(let k=0;k<C.shafts;k++){const a=k/C.shafts*6.28+rr(0,.6),r=rr(11,26),m=new THREE.Mesh(new THREE.CylinderGeometry(rr(.4,1),rr(1.8,3.4),46,20,1,true),shaftM);
+    m.position.set(Math.cos(a)*r,floorY+20,Math.sin(a)*r);m.rotation.set(.12,0,-.1);root.add(m)}
+  // bubbles from vents in the sand
+  const bub=new THREE.InstancedMesh(new THREE.SphereGeometry(1,14,10),new THREE.MeshPhysicalMaterial({color:0xe8fbff,roughness:0,transparent:true,opacity:.38,emissive:0x2a6c7a,emissiveIntensity:.4,envMapIntensity:2.5,clearcoat:1}),C.bubbles);
+  bub.frustumCulled=false;root.add(bub);
+  const vents=Array.from({length:7},()=>{const a=rr(0,7),r=rr(10,24);return[Math.cos(a)*r,Math.sin(a)*r]});
+  const B=Array.from({length:C.bubbles},()=>({v:null,y:0,sp:0,s:0,ph:0}));
+  const spawn=(b,y)=>{b.v=vents[Math.random()*vents.length|0];b.y=y??floorY;b.sp=rr(1.4,3);b.s=rr(.04,.17);b.ph=rr(0,6)};
+  B.forEach(b=>spawn(b,floorY+rr(0,30)));
+  const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),V=new THREE.Vector3(),SV=new THREE.Vector3();
+  // specks drifting down through the light
+  const N=C.snow,sp=new Float32Array(N*3);for(let k=0;k<N;k++){sp[3*k]=rr(-35,35);sp[3*k+1]=rr(0,30);sp[3*k+2]=rr(-35,35)}
+  const snowG=new THREE.BufferGeometry();snowG.setAttribute('position',new THREE.BufferAttribute(sp,3));
+  const snowM=new THREE.PointsMaterial({color:0xcff2f5,size:.07,transparent:true,opacity:.55,depthWrite:false});
+  snowM.onBeforeCompile=sh=>{sh.uniforms.uT=uT;sh.vertexShader='uniform float uT;\n'+sh.vertexShader.replace('#include <begin_vertex>',
+    `#include <begin_vertex>\ntransformed.y=mod(position.y-uT*.25,30.)+${(floorY).toFixed(3)};transformed.x+=sin(uT*.3+position.z)*.4;`)};
+  const snow=new THREE.Points(snowG,snowM);snow.frustumCulled=false;root.add(snow);
+  root.userData.update=(dt,t)=>{uT.value=t%3600;cU.uT.value=t*C.caustic.speed%3600;
+    renderer.setRenderTarget(cT);renderer.render(cScene,cCam);renderer.setRenderTarget(null);
+    for(let k=0;k<B.length;k++){const b=B[k];b.y+=b.sp*dt;b.s*=1+dt*.06;if(b.y>floorY+34)spawn(b);
+      const w=Math.sin(t*3+b.ph)*.25*(b.y-floorY)/30;V.set(b.v[0]+w,b.y,b.v[1]+Math.cos(t*2.3+b.ph)*.2);M.compose(V,Q,SV.set(b.s,b.s*.85,b.s));bub.setMatrixAt(k,M)}
+    bub.instanceMatrix.needsUpdate=true};
+  root.visible=false;scene.add(root);return root}
+function updateSea(dt,t){if(sea?.visible)sea.userData.update(dt,t)}
+const WORLD_BTN={room:'worldRoom',dim:'worldDim',sea:'worldSea'};
+function setWorld(k){world=k in WORLD?k:'room';const C={...LIGHT0,...WORLD[world]},isDim=world==='dim',isSea=world==='sea',float=world!=='room';
   if(isDim&&!dim)dim=buildDimension();if(dim)dim.visible=isDim;
-  const fl=scene.getObjectByName('roomFloor');if(fl)fl.visible=!isDim;for(const o of tableParts)o.visible=!isDim;
-  tableCut[0].constant=isDim?1e4:-tableY; // no tabletop to grow up through: nothing is cut away under it
+  if(isSea&&!sea)sea=buildSea();if(sea)sea.visible=isSea;
+  const fl=scene.getObjectByName('roomFloor');if(fl)fl.visible=world==='room';for(const o of tableParts)o.visible=!float; // in the dimension and the sea the board floats on its own
+  tableCut[0].constant=float?1e4:-tableY; // no tabletop to grow up through: nothing is cut away under it
   scene.fog.color.setHex(C.fog[0]);scene.fog.near=C.fog[1];scene.fog.far=C.fog[2];
-  hemi.groundColor.setHex(C.hemiGround);rim.color.setHex(C.rim[0]);rim.intensity=C.rim[1];
-  $('worldRoom').setAttribute('aria-pressed',String(!isDim));$('worldDim').setAttribute('aria-pressed',String(isDim));lsSet('chess3d-world',world)}
+  hemi.color.setHex(C.hemiSky);hemi.groundColor.setHex(C.hemiGround);rim.color.setHex(C.rim[0]);rim.intensity=C.rim[1];
+  sun.color.setHex(C.sun[0]);sun.intensity=C.sun[1];warm.color.setHex(C.warm[0]);warm.intensity=C.warm[1];
+  for(const[w,id]of Object.entries(WORLD_BTN))$(id).setAttribute('aria-pressed',String(w===world));lsSet('chess3d-world',world)}
 // with no table under them, the things that sat on it (emblems, plaque, scoresheet, advantage bar) drift: each bobs and tilts on its own
 // rhythm. Only their height and tilt: their side, and their turn for Flip, stay with flipTable
 const WOBBLE={lift:.22,tilt:.045,speed:.7},wobblers=[];
 function updateWobble(t){if(!wobblers.length)for(const o of table.children)if(!tableParts.includes(o))wobblers.push({o,y:o.position.y,ph:wobblers.length*1.9});
-  const on=world==='dim';for(const w of wobblers){const s=t*WOBBLE.speed+w.ph;
+  const on=world!=='room';for(const w of wobblers){const s=t*WOBBLE.speed+w.ph;
     w.o.position.y=w.y+(on?Math.sin(s)*WOBBLE.lift:0);w.o.rotation.x=on?Math.sin(s*1.3+1)*WOBBLE.tilt:0;w.o.rotation.z=on?Math.sin(s*.9+2)*WOBBLE.tilt:0}}
-$('worldRoom').onclick=()=>setWorld('room');$('worldDim').onclick=()=>setWorld('dim');
+for(const[w,id]of Object.entries(WORLD_BTN))$(id).onclick=()=>setWorld(w);
 setWorld(lsGet('chess3d-world')||'room');
 emblemRise();
 // the folding sections remember whether they were open
@@ -2839,7 +2939,7 @@ renderer.setAnimationLoop(()=>{
     if(a.t>=1){g.userData.anim=null;if(!reduce)cue(landing?.glide===g&&landing.capMesh?'knock':'clack')}} // (with reduced motion doMove plays it) // it is set down
   if(landing?.glide&&!landing.glide.userData.anim)land(); // a piece moving on its own lands as its glide ends
   updateCam(dt);
-  updateFish(dt,timer.getElapsed());updateWobble(timer.getElapsed());updateHood(dt,timer.getElapsed());updateFx(dt);updateEyes(dt);updateArrows(dt);updateEmblem(dt,timer.getElapsed());updatePlaque(dt);updateSheet(dt);updateEvalBar(dt);updateSubtitle(dt);
+  updateFish(dt,timer.getElapsed());updateWobble(timer.getElapsed());updateSea(dt,timer.getElapsed());updateHood(dt,timer.getElapsed());updateFx(dt);updateEyes(dt);updateArrows(dt);updateEmblem(dt,timer.getElapsed());updatePlaque(dt);updateSheet(dt);updateEvalBar(dt);updateSubtitle(dt);
   if(flat){}else if(composer&&hd)composer.render();else{renderer.render(scene,camera);renderer.autoClear=false;renderer.render(overlay,camera);renderer.autoClear=true}
   if(vid)videoFrame();
 });
