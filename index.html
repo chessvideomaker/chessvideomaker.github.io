@@ -219,6 +219,7 @@ details.more>.crowns{margin:6px 0 10px}
     <button id="worldPlains" aria-pressed="false" title="The board floating over an open meadow under a summer sky (a real 360 photo)">Plains</button>
     <button id="worldCity" aria-pressed="false" title="The table in a plaza between glass towers on an overcast day (a real 360 photo)">City</button>
     <button id="worldYin" aria-pressed="false" title="The board floating in a black-and-white yin-yang dimension; the yin-yangs turn with whoever's move it is">Yin-Yang</button>
+    <button id="worldHeaven" aria-pressed="false" title="The board floating high above a sea of clouds in warm afternoon sun (a real sky photo)">Clouds</button>
   </div>
 
   <h2>Record</h2>
@@ -270,7 +271,7 @@ details.more>.crowns{margin:6px 0 10px}
     <p class="hint">Click a piece, then a highlighted square. Drag: turn the view (right-drag off the board too). Scroll or pinch: zoom. Right-drag on the board: arrow (Shift red, Alt blue, both green). Right-click: circle. Arrows stay with their move.</p>
     <p class="hint">Keys: ←/→ step, Space play, Esc stops a take.</p>
   </details>
-  <p class="hint credit">Pieces: <a href="https://polyhaven.com/a/chess_set" target="_blank" rel="noopener">Chess Set</a> by Riley Queen, Poly Haven (CC0). Fish: <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/BarramundiFish" target="_blank" rel="noopener">Barramundi Fish</a> by Microsoft (CC0). Worlds: 360 photos (<a href="https://polyhaven.com/a/je_gray_02" target="_blank" rel="noopener">woods</a>, <a href="https://polyhaven.com/a/horn-koppe_spring" target="_blank" rel="noopener">plains</a>, <a href="https://polyhaven.com/a/canary_wharf" target="_blank" rel="noopener">city</a>) from Poly Haven (CC0). Openings: <a href="https://github.com/lichess-org/chess-openings" target="_blank" rel="noopener">Lichess chess-openings</a> (CC0). Grades: <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener">Stockfish.js 19</a> (GPL-3.0). Piece sounds: <a href="https://kenney.nl/assets/impact-sounds" target="_blank" rel="noopener">Kenney Impact Sounds</a>, a <a href="https://freesound.org/people/JJTaynos/sounds/733927/" target="_blank" rel="noopener">Chess Pieces Move (Close)</a> by JJTaynos (both CC0).</p>
+  <p class="hint credit">Pieces: <a href="https://polyhaven.com/a/chess_set" target="_blank" rel="noopener">Chess Set</a> by Riley Queen, Poly Haven (CC0). Fish: <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/BarramundiFish" target="_blank" rel="noopener">Barramundi Fish</a> by Microsoft (CC0). Worlds: 360 photos (<a href="https://polyhaven.com/a/je_gray_02" target="_blank" rel="noopener">woods</a>, <a href="https://polyhaven.com/a/horn-koppe_spring" target="_blank" rel="noopener">plains</a>, <a href="https://polyhaven.com/a/canary_wharf" target="_blank" rel="noopener">city</a>, <a href="https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky" target="_blank" rel="noopener">clouds</a>) from Poly Haven (CC0). Openings: <a href="https://github.com/lichess-org/chess-openings" target="_blank" rel="noopener">Lichess chess-openings</a> (CC0). Grades: <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener">Stockfish.js 19</a> (GPL-3.0). Piece sounds: <a href="https://kenney.nl/assets/impact-sounds" target="_blank" rel="noopener">Kenney Impact Sounds</a>, a <a href="https://freesound.org/people/JJTaynos/sounds/733927/" target="_blank" rel="noopener">Chess Pieces Move (Close)</a> by JJTaynos (both CC0).</p>
 </aside>
   <aside id="presetPanel" hidden aria-label="Preset videos">
     <h2>Preset videos</h2>
@@ -918,6 +919,9 @@ try{
   ao.updateGtaoMaterial({radius:.35,distanceExponent:1.5,thickness:1,scale:1});
   // depth of field: the director turns it on for a strong push in; it renders the scene's depth once more, so it costs nothing while off
   bokeh=new BokehPass(scene,camera,{focus:10,aperture:0,maxblur:.005});bokeh.enabled=false;
+  // see-through layers (noDOF) stay out of the depth blur's own depth pass, where they would stand as solid shapes
+  const bokehRender=bokeh.render.bind(bokeh);bokeh.render=(...a)=>{const hid=[];scene.traverse(o=>{if(o.userData.noDOF&&o.visible){o.visible=false;hid.push(o)}});
+    bokehRender(...a);for(const o of hid)o.visible=true};
   const top=new RenderPass(overlay,camera);top.clear=false;
   // black and white: the whole frame, arrows and highlights too, as its light alone (linear luminance, before tone mapping)
   mono=new ShaderPass({uniforms:{tDiffuse:{value:null}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -1209,8 +1213,10 @@ function makeTap(c){if(!c.audioWorklet)return;const url=URL.createObjectURL(new 
     sndOut.connect(n);n.connect(c.destination); // its output is silence; joined to the speakers so the browser keeps running it
     tap={node:n,blocks:null};n.port.onmessage=e=>tap.blocks?.push(e.data)}).catch(()=>{}).finally(()=>URL.revokeObjectURL(url))}
 function tapStart(){if(!tap)return null;tap.blocks=[];tap.node.port.postMessage(true);return Math.round(actx.currentTime*actx.sampleRate)}
-// the take's sound from frame at0 on, len seconds long, as an AudioBuffer (silence wherever nothing came)
-function tapTake(at0,len){if(!tap?.blocks)return null;tap.node.port.postMessage(false);const blocks=tap.blocks;tap.blocks=null;
+// the take ends: the tap stops at once and hands over what it gathered, so a cancel, a failure or the next take can never mix with it
+function tapStop(){if(!tap?.blocks)return null;tap.node.port.postMessage(false);const blocks=tap.blocks;tap.blocks=null;return blocks}
+// a take's sound from frame at0 on, len seconds long, as an AudioBuffer (silence wherever nothing came)
+function tapTake(blocks,at0,len){
   const sr=actx.sampleRate,n=Math.ceil(len*sr),buf=new AudioBuffer({length:n,numberOfChannels:2,sampleRate:sr});
   for(const{at,ch}of blocks)for(let c=0;c<2;c++){const d=ch[Math.min(c,ch.length-1)],o=at-at0;
     if(o>=n||o+d.length<=0)continue;const from=Math.max(0,-o);buf.getChannelData(c).set(d.subarray(from,Math.min(d.length,n-o)),o+from)}
@@ -2061,17 +2067,24 @@ function wrapText(ctx,text,max){const out=[];let cur='';
 const DISCORD={bytes:9.5e6,limit:10*1024*1024,audio:96e3,fps:30,minVideo:250e3,mux:.97,lib:'https://cdn.jsdelivr.net/npm/mediabunny@1.66.5/+esm'};
 const mb=n=>(n/1048576).toFixed(1)+' MB';
 /* the recorded picture with the tapped sound: the video's packets are copied as they are (no re-encode), the sound encoded fresh.
-   MP4 with AAC where the recording is H.264, else WebM with Opus */
-async function withTapSound(blob,at0){const M=await import(DISCORD.lib);
+   The container stays the recording's own (MP4 or WebM); the sound is AAC (MP4) or Opus, whichever this browser can encode, at 44.1 or
+   48 kHz (a sound card at another rate, a 96 kHz interface say, is resampled to 48 kHz: the AAC encoders take nothing else) */
+const TAP_RATES=[44100,48000];
+async function encodableSound(M,mp4,buf){
+  if(!TAP_RATES.includes(buf.sampleRate)){const r=TAP_RATES[1],off=new OfflineAudioContext(2,Math.ceil(buf.duration*r),r),src=off.createBufferSource();
+    src.buffer=buf;src.connect(off.destination);src.start();buf=await off.startRendering()}
+  const codec=await M.getFirstEncodableAudioCodec(mp4?['aac','opus']:['opus'],{numberOfChannels:2,sampleRate:buf.sampleRate});
+  if(!codec)throw new Error('no audio encoder');return{codec,buf}}
+async function withTapSound(blob,blocks,at0){const M=await import(DISCORD.lib);
   const input=new M.Input({source:new M.BlobSource(blob),formats:M.ALL_FORMATS}),vt=await input.getPrimaryVideoTrack();if(!vt)throw new Error('no video');
-  const len=await vt.computeDuration(),sound=tapTake(at0,len);if(!sound)throw new Error('no tapped sound');
-  const codec=await vt.getCodec(),mp4=codec==='avc',output=new M.Output({format:mp4?new M.Mp4OutputFormat({fastStart:'in-memory'}):new M.WebMOutputFormat(),target:new M.BufferTarget()});
-  const vs=new M.EncodedVideoPacketSource(codec),as=new M.AudioBufferSource({codec:mp4?'aac':'opus',bitrate:VIDEO_AUDIO_BITRATE});
-  output.addVideoTrack(vs,{frameRate:VIDEO_FPS});output.addAudioTrack(as);await output.start();
+  const len=await vt.computeDuration(),sound=tapTake(blocks,at0,len);
+  const codec=await vt.getCodec(),mp4=blob.type==='video/mp4',output=new M.Output({format:mp4?new M.Mp4OutputFormat({fastStart:'in-memory'}):new M.WebMOutputFormat(),target:new M.BufferTarget()});
+  const enc=await encodableSound(M,mp4,sound),vs=new M.EncodedVideoPacketSource(codec),as=new M.AudioBufferSource({codec:enc.codec,bitrate:VIDEO_AUDIO_BITRATE});
+  output.addVideoTrack(vs);output.addAudioTrack(as);await output.start(); // no frameRate: the copied frames keep their own times
   const meta={decoderConfig:await vt.getDecoderConfig()};let first=true;
   for await(const p of new M.EncodedPacketSink(vt).packets()){await vs.add(p,first?meta:undefined);first=false}
-  await as.add(sound);vs.close();as.close();await output.finalize();
-  return new Blob([output.target.buffer],{type:mp4?'video/mp4':'video/webm'})}
+  await as.add(enc.buf);vs.close();as.close();await output.finalize();
+  return new Blob([output.target.buffer],{type:blob.type})}
 async function shrinkVideo(blob){const M=await import(DISCORD.lib);
   const len=await new M.Input({source:new M.BlobSource(blob),formats:M.ALL_FORMATS}).computeDuration();if(!(len>0))throw new Error('no duration');
   let video=Math.max(DISCORD.minVideo,Math.floor(DISCORD.bytes*8*DISCORD.mux/len-DISCORD.audio)),out=null;
@@ -2084,7 +2097,7 @@ async function shrinkVideo(blob){const M=await import(DISCORD.lib);
     if(out.size<=DISCORD.limit)return out;video=Math.max(DISCORD.minVideo,Math.floor(video*DISCORD.bytes/out.size*.95))}
   return out}
 function endVideo(save,why){
-  const{mr,chunks,type,at0}=vid;vid=null;
+  const{mr,chunks,type,at0}=vid;vid=null;const blocks=tapStop();
   mr.onstop=()=>{
     if(!save){$('recMsg').textContent=why||'Cancelled. Nothing was saved.';return}
     const ext=type.startsWith('video/mp4')?'mp4':'webm',name=(($('recTitle').value.trim()||openingNow()?.name||'chessvideomaker')
@@ -2092,7 +2105,7 @@ function endVideo(save,why){
     const taken=new Blob(chunks,{type:type.split(';')[0]}),give=(b,n,msg)=>{const url=URL.createObjectURL(b);
       Object.assign(document.createElement('a'),{href:url,download:n}).click();setTimeout(()=>URL.revokeObjectURL(url),60000);$('recMsg').textContent=msg};
     $('recMsg').textContent='Saving…';
-    (at0==null?Promise.reject(new Error('no tap')):withTapSound(taken,at0)).catch(e=>{console.warn("Kept the recorder's own sound",e);return taken}).then(raw=>{
+    (at0==null||!blocks?Promise.reject(new Error('no tap')):withTapSound(taken,blocks,at0)).catch(e=>{console.warn("Kept the recorder's own sound",e);return taken}).then(raw=>{
     if($('vidSize').value!=='discord'||raw.size<=DISCORD.bytes){give(raw,name,`Saved ${name} (${mb(raw.size)}) to your downloads.`);return}
     shrinkVideo(raw).then(small=>give(small,name.replace(/\.\w+$/,'.mp4'),`Saved ${name.replace(/\.\w+$/,'.mp4')} (${mb(small.size)}, fits Discord) to your downloads.`))
       .catch(e=>{console.warn('Could not shrink the video',e);give(raw,name,`Saved ${name} at full size (${mb(raw.size)}): this browser could not shrink it for Discord.`)})})};
@@ -2720,7 +2733,17 @@ const WORLD={room:{table:true,fog:[0x000000,32,80],hemiGround:0x2a1c12,rim:[0xbf
   plains:{photo:{file:'worlds/plains.jpg',view:.28,sunU:.6,sunEl:61,height:34,patch:[23,19.3]},fog:[0xc4d6ea,300,1000],hemiSky:0xdcebff,hemiGround:0x6b6a3a,
     rim:[0xfff0d8,.5],sun:[0xfff6e6,3],warm:[0xffd090,0],envK:1,fish:false},
   city:{photo:{file:'worlds/city.jpg',view:.42,sunU:.94,sunEl:38,height:34,patch:[0,0],shadow:.3},fog:[0xb8c2cc,300,1000],hemiSky:0xdfe6ee,hemiGround:0x6e6a66, // overcast: a soft sun, more sky
-    rim:[0xe8eef5,.5],sun:[0xf2f4f7,1.2],warm:[0xffd090,0],envK:1.1,fish:false,table:true}}; // table:true: the board sits on the table, standing on the ground // fish:false: a world with no fish in it (the moves glide on their own)
+    rim:[0xe8eef5,.5],sun:[0xf2f4f7,1.2],warm:[0xffd090,0],envK:1.1,fish:false,table:true}, // table:true: the board sits on the table, standing on the ground // fish:false: a world with no fish in it (the moves glide on their own)
+  // heaven: the board high over a sea of clouds, late-afternoon sun. photo: Poly Haven kloofendal_48d_partly_cloudy_puresky (CC0), shown only above the horizon.
+  // clouds: base = the deck's floor (the high heaps reach about base+amp*.85, ~-13; the average top ~-20); amp = heap height; radius = the grid's reach;
+  // scale = the billows' base frequency (1/units); wind = drift (units/s); haze = aerial-perspective distance; sun/sunK = sunlight on the clouds (linear colour, strength);
+  // sky = skylight; deck = the far deck's colour; grade = warm tint on the photo; dome = sky sphere radius (it follows the camera; keep it under far=600);
+  // lift = brightening of the photo's lowest few degrees (its slate land haze) to a pale cloud-sea horizon;
+  // octaves = billow octaves per pixel (the main quality and cost knob, 5..8); wisps = [height, opacity, seed] per layer
+  heaven:{photo:{file:'worlds/heaven.jpg',view:.56,sunU:.603,sunEl:48},fog:[0xdfe6ee,300,1000],hemiSky:0xcfe0ff,hemiGround:0xece2d2,
+    rim:[0xffe4bc,.7],sun:[0xffe6c4,2.8],warm:[0xffd090,0],envK:.9,fish:false,
+    clouds:{base:-55,amp:24,radius:520,scale:.026,wind:[.32,.11],haze:450,sun:[1,.83,.62],sunK:1,sky:[.12,.16,.32],deck:[.85,.82,.78],
+      grade:[1.035,1,.95],lift:1.3,dome:500,octaves:8,wisps:[[-35.5,.15,0],[-32,.08,37]]}}};
 let world='room',floating=false; // floating: no table, the board floats on its own (set by setWorld)
 const built={}; // world -> its group of scenery, made the first time the world is chosen; hidden, not thrown away, when another is
 const SKY_FRAG=`
@@ -3001,11 +3024,161 @@ function buildPhoto(C,key){const P=C.photo,root=new THREE.Group();root.visible=f
     const env=pmrem.fromEquirectangular(tex).texture;root.userData.env=env;if(world===key)scene.environment=env;
   }).catch(e=>console.warn('World photo unavailable',P.file,e));
   return root}
+/* ---------- heaven: the board floats high over a sea of clouds in a warm late-afternoon sun. The sky above the horizon is a real photo
+   (Poly Haven kloofendal_48d_partly_cloudy_puresky, CC0); its lower half (mirrored haze) is never shown and never lights anything.
+   Below the horizon: the cloud tops, a fixed polar grid round the board (dense near, coarse far) displaced by billowy noise and shaded
+   per pixel as cloud (wrapped sun, short heightfield shadows, darker creases, two-lobe forward scatter for silver edges and glowing
+   crests, sky and deck bounce), then hazed into the photo's own horizon colour, so the deck dissolves into the photo with no edge.
+   Two thin layers of wisps drift above the tops. Built the first time it is chosen; drawn at once (a stand-in sky until the photo comes) ---------- */
+const HEAVEN_GLSL=NOISE_GLSL+`
+uniform sampler2D uMap;uniform float uTurn,uAmp,uBase,uScale,uHaze,uR,uDomeR,uLift;uniform int uOct;uniform vec2 uWind;uniform vec3 uL,uSun,uSky,uDeck,uGrade;
+float h12(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+// value noise with its analytic gradient: (value 0..1, d/dx, d/dy)
+vec3 vnd(vec2 x){vec2 i=floor(x),f=fract(x),u=f*f*f*(f*(f*6.-15.)+10.),du=30.*f*f*(f*(f-2.)+1.);
+  float a=h12(i),b=h12(i+vec2(1,0)),c=h12(i+vec2(0,1)),d=h12(i+vec2(1,1)),k1=b-a,k2=c-a,k4=a-b-c+d;
+  return vec3(a+k1*u.x+k2*u.y+k4*u.x*u.y,du*vec2(k1+k4*u.y,k2+k4*u.x));}
+float hg(float c,float g){float g2=g*g;return (1.-g2)/(12.566*pow(1.+g2-2.*g*c,1.5));} // Henyey-Greenstein phase
+float phase(float c){return mix(hg(c,.6),hg(c,-.2),.3)*12.566;}                           // cloud: strong forward lobe, a little back; isotropic = 1
+// the photo's sky just above the horizon (about .35 degree up, blurred a little across): never reaches the mirrored rows below it
+vec3 horizon(vec3 d){return textureLod(uMap,vec2(fract((atan(d.z,d.x)+uTurn)/6.2831853+.5),.502),3.).rgb*uGrade*uLift;}
+// the haze in direction d: above the horizon the photo's horizon colour; below it the far deck, brighter and whiter, faintly streaked,
+// glowing warm on the sun's side. The clouds fade into exactly this, and the dome shows it below the horizon
+vec3 haze(vec3 d){
+  vec3 hz=horizon(d);
+  float below=smoothstep(0.,.1,-d.y);
+  vec2 s=d.xz/max(-d.y,.03)*.12-uWind*uT*.0004;
+  float st=vnd(s).x*.65+vnd(s*2.3+3.7).x*.35;
+  vec3 deck=mix(hz,uDeck,.5)*(1.+.18*(st-.5)*smoothstep(.01,.1,-d.y));
+  return mix(hz,deck,below)+uSun*hg(dot(d,uL),.6)*.7*below;}
+// the cloud tops: broad heaps (two smooth octaves) carrying billows (|signed noise| octaves: round tops, sharp creases), drifting with
+// the wind, each octave churning slowly on its own. Returns (height above the floor, its gradient in world x,z); cr: 0 in a crease, 1 on a top.
+// n: octaves of billow; fw: the footprint (units) below which octaves fade out, so nothing aliases
+vec3 cloudH(vec2 x,int n,float fw,out float cr){
+  const mat2 R=mat2(.8,-.6,.6,.8)*2.03;
+  vec2 w=x-uWind*uT;
+  float ms=uScale*.33;vec2 mp=w*ms+vec2(17.,3.);vec3 a0=vnd(mp),a1=vnd(mp*2.1+vec2(5.2,1.3));
+  float M=a0.x*.65+a1.x*.35;vec2 gM=(a0.yz*.65+a1.yz*.35*2.1)*ms;
+  vec2 p=w*uScale;mat2 J=mat2(uScale);
+  float B=0.,a=.5,f=uScale,crs=0.,cw=0.;vec2 gB=vec2(0);
+  for(int i=0;i<8;i++){if(i>=n)break;
+    float lod=clamp(1.6-f*fw*2.,0.,1.);if(lod<=0.)break;
+    vec3 v=vnd(p+float(i)*vec2(3.1,7.7)+uT*.012*float(i)*vec2(1.,-.6));
+    float s=2.*v.x-1.,cf=i<3?sign(s):1.,b=i<3?abs(s):v.x; // creases in the big billows only; the fine octaves just roughen them
+    B+=a*lod*b;gB+=a*lod*cf*(i<3?2.:1.)*(v.yz*J);
+    if(i>0&&i<5){crs+=a*b;cw+=a;}
+    p=R*p;J=R*J;f*=2.03;a*=i<2?.5:.38;}
+  cr=cw>0.?crs/cw:1.;
+  float k=clamp((M-.3)/.45,0.,1.),Ms=k*k*(3.-2.*k);vec2 gMs=gM*6.*k*(1.-k)/.45; // heaps apart, flatter deck between
+  float wg=.35+Ms;
+  return vec3(uAmp*(.5*Ms+.7*B*wg),uAmp*(.5*gMs+.7*(gB*wg+B*gMs)));}
+`;
+// the sky, by direction (so it sits at infinity): the photo above the horizon, the haze below. ENV (the light for the pieces): below the
+// horizon a bright sunlit cloud floor instead, so the bounce from below is the deck's, not the photo's mirrored haze
+const HEAVEN_DOME_FRAG=HEAVEN_GLSL+`
+void main(){vec3 d=normalize(vW-cameraPosition);
+  vec3 ph=textureLod(uMap,vec2(fract((atan(d.z,d.x)+uTurn)/6.2831853+.5),.5+asin(clamp(d.y,0.,1.))/3.1415927),0.).rgb*uGrade;
+  ph*=mix(uLift,1.,smoothstep(0.,.1,d.y)); // the photo's lowest sky is a slate haze over land: lifted to the pale horizon over a cloud sea
+  vec3 lo=haze(d);
+  #ifdef ENV
+  lo=mix(lo,.96*(uSun*(.1+.8*uL.y)+uSky*.8),smoothstep(.02,.35,-d.y));
+  #endif
+  gl_FragColor=vec4(mix(lo,ph,smoothstep(-.004,.03,d.y)),1.);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+const HEAVEN_CLOUD_VERT=HEAVEN_GLSL+`
+attribute float sp;varying float vSh;
+void main(){vec4 w=modelMatrix*vec4(position,1.);float cr;w.y+=cloudH(w.xz,4,sp,cr).x;vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;
+  // short soft shadows, per vertex (they are broad, the grid is finer than them where they show): the heaps' heights at three points
+  // toward the sun, against the sun ray's rise
+  vec2 Lh=normalize(uL.xz);float tanE=uL.y/max(length(uL.xz),1e-3),H0=cloudH(w.xz,1,0.,cr).x,occ=0.;
+  for(int i=0;i<3;i++){float s=1.2*exp2(float(i)*1.15);occ=max(occ,(cloudH(w.xz+Lh*s,1,0.,cr).x-H0-s*tanE)/(.35*s+.5));}
+  vSh=1.-smoothstep(0.,1.,occ);}`;
+const HEAVEN_CLOUD_FRAG=HEAVEN_GLSL+`
+varying float vSh;
+void main(){
+  vec3 V=vW-cameraPosition;float dist=length(V);vec3 rd=V/dist;
+  float fw=max(length(fwidth(vW.xz)),1e-4); // before any branch
+  // aerial perspective, and wholly haze by the grid's edge and before the dome (which shows the same haze over anything past it)
+  float fog=max(max(1.-exp(-dist/uHaze),smoothstep(.72*uR,.97*uR,length(vW.xz))),smoothstep(.85*uDomeR,.97*uDomeR,dist));
+  vec3 col=haze(rd);
+  if(fog<.995){
+    float cr,shadow=vSh;vec3 h=cloudH(vW.xz,uOct,fw,cr);vec3 N=normalize(vec3(-h.y,1.,-h.z));
+    float NoL=dot(N,uL),NoV=clamp(-dot(N,rd),0.,1.),c=dot(rd,uL),ph=phase(c);
+    float wrap=clamp((NoL+.3)/1.3,0.,1.);
+    float rel=clamp(h.x/uAmp*1.5,0.,1.);              // 0 down in the deck's floor, 1 on the high heaps
+    float powder=mix(.55,1.,smoothstep(.08,.5,cr));     // creases between billows: the light has gone deeper there
+    vec3 sunL=uSun*((max(NoL,0.)*.75+wrap*.25)*mix(.25,1.,shadow)*powder+.05); // .05: light scattered many times, everywhere in a cloud
+    float rim=pow(1.-NoV,3.);
+    vec3 silver=uSun*rim*(ph*.45+.25*clamp(NoL,0.,1.))*shadow;   // edges catching the sun, strongest looking toward it
+    vec3 trans=uSun*ph*.06*(1.-cr)*(1.-wrap)*shadow;              // light through thin crests from behind
+    vec3 amb=uSky*(.55+.45*N.y)*mix(.6,1.,rel)*mix(.75,1.,cr)+uDeck*.12*(1.-N.y); // the sky above, the deck's own bounce
+    vec3 lit=.96*(sunL+amb)+silver+trans;
+    col=mix(lit,col,fog);}
+  gl_FragColor=vec4(col,1.);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+const HEAVEN_WISP_FRAG=HEAVEN_GLSL+`
+uniform float uOp,uSeed;
+void main(){
+  vec3 V=vW-cameraPosition;float dist=length(V);vec3 rd=V/dist;
+  float fw=max(length(fwidth(vW.xz)),1e-4),cr;
+  vec2 dir=normalize(uWind),w=(vW.xz-uWind*uT*1.6)*.03+uSeed;            // a little faster than the deck: higher up
+  vec2 q=vec2(dot(w,dir)*.4,dot(w,vec2(-dir.y,dir.x))*1.5);             // drawn out along the wind
+  float n=vnd(q).x*.55+vnd(q*2.3+vec2(4.,1.)).x*.28+vnd(q*5.1+uT*.01).x*.17;
+  float a=smoothstep(.52,.85,n)*uOp*smoothstep(4.,14.,dist)*(1.-smoothstep(.55*uR,.9*uR,length(vW.xz)))*smoothstep(.02,.15,-rd.y);
+  if(a>.002)a*=smoothstep(0.,2.5,vW.y-uBase-cloudH(vW.xz,4,fw,cr).x); // the deck's own 4 octaves: the fade meets the heap it fades into // thin out where a heap rises into the layer: no hard line
+  float fog=1.-exp(-dist/uHaze);
+  vec3 col=mix(.96*(uSun*(.75+phase(dot(rd,uL))*.35)+uSky*.9),haze(rd),fog);
+  gl_FragColor=vec4(col,a*(1.-.7*fog));
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+function buildHeaven(C,key){
+  const P=C.photo,K=C.clouds,root=new THREE.Group();root.visible=false;scene.add(root);
+  const ph=new THREE.DataTexture(new Uint8Array([200,214,232,255]),1,1);ph.colorSpace=THREE.SRGBColorSpace;ph.needsUpdate=true; // until the photo comes
+  const col=(a,k=1)=>new THREE.Vector3(...a).multiplyScalar(k);
+  const U={uT:{value:0},uMap:{value:ph},uTurn:{value:photoTurn(P)},uL:{value:photoSun(P).normalize()},
+    uSun:{value:col(K.sun,K.sunK)},uSky:{value:col(K.sky)},uDeck:{value:col(K.deck)},uGrade:{value:col(K.grade)},uOct:{value:K.octaves},
+    uAmp:{value:K.amp},uLift:{value:K.lift},uBase:{value:K.base},uScale:{value:K.scale},uHaze:{value:K.haze},uR:{value:K.radius},uDomeR:{value:K.dome},uWind:{value:new THREE.Vector2(...K.wind)}};
+  const vert='varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}';
+  // the sky: centred on the camera, drawn last (after the board and the deck, so early depth rejection skips what they cover), writing no depth
+  const domeG=new THREE.SphereGeometry(K.dome,64,32),sky=(env=false)=>new THREE.ShaderMaterial({uniforms:U,vertexShader:vert,fragmentShader:HEAVEN_DOME_FRAG,
+    defines:env?{ENV:''}:{},side:THREE.BackSide,depthWrite:false,toneMapped:false});
+  const dome=new THREE.Mesh(domeG,sky());dome.renderOrder=1000;dome.frustumCulled=false;dome.userData.noAO=true;root.add(dome);
+  dome.onBeforeRender=(r,s,cam)=>dome.matrixWorld.copyPosition(cam.matrixWorld);
+  // the deck: a polar grid round the board, its rings spaced geometrically (about .05 unit apart under the board, 15 at the edge);
+  // fixed in place, so the vertices never swim; sp is each vertex's spacing, so the vertex shader drops octaves it cannot hold.
+  // The grid lies at the deck's floor (the depth blur's own depth pass sees it there, not at the board), the heights added on top
+  const SEG=320,RINGS=200,R=K.radius,kk=5.6,rAt=i=>R*(Math.exp(kk*i/RINGS)-1)/(Math.exp(kk)-1);
+  const pos=new Float32Array((RINGS+1)*SEG*3),sp=new Float32Array((RINGS+1)*SEG),idx=new Uint32Array(RINGS*SEG*6);let n=0;
+  for(let i=0;i<=RINGS;i++){const r=rAt(i),s=Math.max((rAt(Math.min(i+1,RINGS))-rAt(Math.max(i-1,0)))/2,r*Math.PI*2/SEG);
+    for(let j=0;j<SEG;j++){const a=j/SEG*Math.PI*2,v=i*SEG+j;pos[3*v]=r*Math.cos(a);pos[3*v+1]=K.base;pos[3*v+2]=r*Math.sin(a);sp[v]=s;
+      if(i<RINGS){const j1=(j+1)%SEG;idx.set([v,i*SEG+j1,v+SEG,i*SEG+j1,(i+1)*SEG+j1,v+SEG],n);n+=6}}} // wound to face up
+  const deckG=new THREE.BufferGeometry();deckG.setAttribute('position',new THREE.BufferAttribute(pos,3));deckG.setAttribute('sp',new THREE.BufferAttribute(sp,1));deckG.setIndex(new THREE.BufferAttribute(idx,1));
+  const deck=new THREE.Mesh(deckG,new THREE.ShaderMaterial({uniforms:U,vertexShader:HEAVEN_CLOUD_VERT,fragmentShader:HEAVEN_CLOUD_FRAG,toneMapped:false}));
+  deck.frustumCulled=false;deck.userData.noAO=true;deck.renderOrder=900;root.add(deck);
+  // wisps: thin streaky layers just over the tops, see-through, fading near the camera, toward the horizon and into the heaps;
+  // left out of the depth blur's depth pass (noDOF), where they would stand as solid discs
+  for(const[y,op,seed]of K.wisps){const m=new THREE.Mesh(new THREE.CircleGeometry(K.radius*.6,96).rotateX(-Math.PI/2),new THREE.ShaderMaterial({
+      uniforms:{...U,uOp:{value:op},uSeed:{value:seed}},vertexShader:vert,fragmentShader:HEAVEN_WISP_FRAG,transparent:true,depthWrite:false,toneMapped:false}));
+    m.position.y=y;m.frustumCulled=false;m.renderOrder=UNDER_FIGURE-4;m.userData.noAO=m.userData.noDOF=true;root.add(m)} // drawn first of the see-through things: under every board effect
+  // the light for the pieces: the photo sky above, the sunlit deck below, seen from the board; made now from the stand-in, again with the photo
+  const envScene=new THREE.Scene();envScene.add(new THREE.Mesh(domeG,sky(true)));
+  let envRT=null;const makeEnv=()=>{const old=envRT;envRT=pmrem.fromScene(envScene,0,.1,K.dome*2);const env=root.userData.env=envRT.texture;
+    if(world===key)scene.environment=env;old?.dispose()};
+  makeEnv();
+  new THREE.TextureLoader().loadAsync(P.file).then(tex=>{tex.colorSpace=THREE.SRGBColorSpace;tex.wrapS=THREE.RepeatWrapping; // repeat: the blurred horizon wraps round
+    U.uMap.value=tex;ph.dispose();makeEnv();
+  }).catch(e=>console.warn('World photo unavailable',P.file,e));
+  root.userData.update=dt=>{U.uT.value+=Math.min(dt,.1)}; // accumulated: no jump on the hour
+  return root}
 function updateWorld(dt,t){built[world]?.userData.update?.(dt,t)}
 // a world's scenery: its builder, run once. A builder returns its root group (added to the scene, hidden) and may set
 // root.userData.update(dt,t) for each frame it is shown and root.userData.env (an environment map lighting everything while it is)
-const BUILD={dim:buildDimension,yin:buildYin,sea:buildSea,woods:buildPhoto,plains:buildPhoto,city:buildPhoto};
-const WORLD_BTN={room:'worldRoom',dim:'worldDim',sea:'worldSea',woods:'worldWoods',plains:'worldPlains',city:'worldCity',yin:'worldYin'};
+const BUILD={dim:buildDimension,yin:buildYin,sea:buildSea,woods:buildPhoto,plains:buildPhoto,city:buildPhoto,heaven:buildHeaven};
+const WORLD_BTN={room:'worldRoom',dim:'worldDim',sea:'worldSea',woods:'worldWoods',plains:'worldPlains',city:'worldCity',yin:'worldYin',heaven:'worldHeaven'};
 const env0={map:scene.environment,k:scene.environmentIntensity},sunAt0=sun.position.clone();
 function setWorld(k){world=k in WORLD?k:'room';const C={...LIGHT0,...WORLD[world]},float=floating=!C.table;
   if(BUILD[world]&&!built[world])built[world]=BUILD[world](C,world);for(const[w,r]of Object.entries(built))r.visible=w===world;
