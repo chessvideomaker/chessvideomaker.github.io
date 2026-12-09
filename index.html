@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ChessVideoMaker</title>
-<meta name="claude:search" content="A 3D chess recording studio for making short vertical videos of chess lines, traps and famous games. Load or search a named opening, step through the moves on a wooden table with googly-eyed pieces, and every move is graded by a chess engine with brilliant, best, mistake and blunder badges. Camera shots, a nameplate naming the opening, and a record mode for screen capture.">
+<meta name="claude:search" content="A 3D chess recording studio for making short vertical videos of chess lines, traps and famous games. Load or search a named opening, step through the moves on a wooden table with googly-eyed pieces, and every move is graded by a chess engine with brilliant, best, mistake and blunder badges. An automatic camera director pushes in on captures, checks and mates, a nameplate names the opening, and each take is saved straight to a video file.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -38,25 +38,6 @@ aside h2{font-size:17px;margin:0 0 8px}
 .crowns select{font:500 15px "Libre Franklin",sans-serif;min-height:44px;padding:0 8px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
 .crowns select:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
 .crowns p{margin:0;font-size:13px;color:var(--mute)}
-.shots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:8px}
-.shots button{min-height:40px;padding:0 8px;font-size:14px;text-align:left}
-.shots button kbd{font:600 12px "Libre Franklin",sans-serif;color:var(--mute);margin-right:6px}
-.shots button[aria-pressed=true]{border-color:var(--brass);background:var(--bg)}
-.track{display:grid;gap:8px;margin-bottom:14px}
-.trackBtns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-.trackBtns button{min-height:40px;padding:0 8px;font-size:14px}
-.trackBtns kbd{font:600 12px "Libre Franklin",sans-serif;color:var(--mute);margin-right:6px}
-#tkPlay[aria-pressed=true],#tkFly[aria-pressed=true]{background:var(--brass);color:#1d1510;border-color:var(--brass)}
-#tkList{list-style:none;margin:0;padding:0;display:grid;gap:4px;max-height:240px;overflow-y:auto}
-#tkList li{display:grid;grid-template-columns:2.2em 1fr 1fr auto;align-items:center;gap:6px;padding:4px 6px;border:1px solid var(--line);border-radius:8px;font-size:13px;cursor:pointer}
-#tkList li[aria-selected=true]{border-color:var(--brass);background:var(--bg)}
-#tkList li b{color:var(--brass)}
-#tkList input[type=number]{width:100%;box-sizing:border-box;font:500 13px "Libre Franklin",sans-serif;min-height:32px;padding:0 6px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
-#tkList label{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--mute)}
-#tkList li.empty{cursor:default;color:var(--mute);grid-template-columns:1fr}
-.track>label select{font:500 15px "Libre Franklin",sans-serif;min-height:40px;padding:0 8px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%;grid-column:2/4}
-.track>label{display:grid;grid-template-columns:5.2em minmax(0,1fr) 3em;align-items:center;gap:8px;font-size:14px;font-weight:600}
-.track output{font-size:13px;color:var(--mute);text-align:right}
 #moves{list-style:none;margin:0 0 14px;padding:0;overflow-y:auto;flex:none;max-height:190px;font-variant-numeric:tabular-nums}
 #moves span[data-p]{cursor:pointer;border-radius:4px;padding:0 4px;justify-self:start}
 #moves span[data-p]:hover{outline:1px solid var(--brass)}
@@ -145,8 +126,7 @@ details.more>summary::-webkit-details-marker{display:none}
 details.more>summary::before{content:"";border-left:6px solid var(--mute);border-top:5px solid transparent;border-bottom:5px solid transparent;transition:transform .15s}
 details.more[open]>summary::before{transform:rotate(90deg)}
 details.more>summary:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
-details.more>summary .keys{margin-inline-start:auto;font:600 12px "Libre Franklin",sans-serif;color:var(--mute)}
-details.more>.crowns,details.more>.track{margin:6px 0 10px}
+details.more>.crowns{margin:6px 0 10px}
 @media (prefers-reduced-motion:reduce){details.more>summary::before{transition:none}}
 /* scrollbars: black track, grey thumb */
 *{scrollbar-color:#5a5a5a #000}
@@ -201,10 +181,12 @@ details.more>.crowns,details.more>.track{margin:6px 0 10px}
   </div>
 
   <h2>Camera</h2>
-  <div class="shots" id="shots" role="group" aria-label="Camera shots (keys 1-7)"></div>
   <div class="crowns">
-    <label for="camMove">Change <select id="camMove"><option value="glide">Glide</option><option value="cut">Cut</option></select></label>
-    <label for="orbit">Drift <select id="orbit"><option value="0">Still</option><option value="1">Orbit</option></select></label>
+    <label for="camStyle" title="How strongly the camera pushes in on each move during a take">Director <select id="camStyle"><option value="lively">Lively</option><option value="calm">Calm</option></select></label>
+  </div>
+  <div class="row2">
+    <button id="camReset" title="Frame the whole board again">Reset view</button>
+    <button id="previewBtn" title="Play the take as it will be recorded, without saving. Esc stops.">▶ Preview take</button>
   </div>
   <div class="row2 shows" role="group" aria-label="What is in the scene">
     <button id="figureBtn" aria-pressed="true" title="Show or hide the hooded figure at the table">Character</button>
@@ -215,11 +197,9 @@ details.more>.crowns,details.more>.track{margin:6px 0 10px}
   <div class="crowns">
     <label for="recTitle">Title <input id="recTitle" type="text" placeholder="Shown on screen"></label>
     <label for="frame">Frame <select id="frame"><option value="full">Fill</option><option value="sh">9:16 Shorts</option><option value="wide">16:9</option><option value="sq">1:1</option></select></label>
-    <label for="autoCam">Camera <select id="autoCam"><option value="0">Hold shot</option><option value="1">Auto cuts</option><option value="2">Camera track</option></select></label>
     <label for="speed">Pace <select id="speed"><option value="1.1">Fast</option><option value="2" selected>Normal</option><option value="3.2">Slow</option></select></label>
-    <label for="recOut">Output <select id="recOut"><option value="file">Video file</option><option value="screen">Screen (OBS)</option></select></label>
-    <button id="recBtn" title="The controls hide and the take fades up from black and plays the line from move 1. Esc stops.">● Record</button>
-    <p id="recMsg" aria-live="polite"></p>
+    <button id="recBtn" title="The take fades up from black, plays the line from move 1 and is saved as a video file. Esc cancels.">● Record</button>
+    <p id="recMsg" aria-live="polite">Saves a video file when the take ends. Esc cancels.</p>
   </div>
 
   <details class="more" id="timingBox">
@@ -228,24 +208,6 @@ details.more>.crowns,details.more>.track{margin:6px 0 10px}
       <label for="leadIn">Lead-in <select id="leadIn"><option value="1">1 s</option><option value="2" selected>2 s</option><option value="3">3 s</option></select></label>
       <label for="hold">End hold <select id="hold"><option value="2">2 s</option><option value="3" selected>3 s</option><option value="5">5 s</option></select></label>
       <label for="loop">Repeat <select id="loop"><option value="1">Loop</option><option value="0">Once</option></select></label>
-    </div>
-  </details>
-
-  <details class="more" id="trackBox">
-    <summary>Camera track <span class="keys">K · X · G</span></summary>
-    <div class="track">
-      <div class="trackBtns">
-        <button id="tkAdd" title="Add a key from the current view (K)"><kbd>K</kbd>Add key</button>
-        <button id="tkSet" title="Move the selected key to the current view (Shift+K)">Update</button>
-        <button id="tkDel" title="Delete the selected key (Delete)">Delete</button>
-        <button id="tkPlay" aria-pressed="false" title="Play the track (X)"><kbd>X</kbd>Play</button>
-        <button id="tkFly" aria-pressed="false" title="Fly the camera freely (G)" class="wide"><kbd>G</kbd>Free camera</button>
-      </div>
-      <ol id="tkList" aria-label="Camera keys"></ol>
-      <label for="tkLook">Look at <select id="tkLook"><option value="0">Track</option><option value="1">Moving piece</option></select></label>
-      <label for="tkBlur">Blur <input id="tkBlur" type="range" min="0" max="10" step="0.5" value="0"><output id="tkBlurOut">Off</output></label>
-      <label for="tkSpeed">Speed <input id="tkSpeed" type="range" min="0.25" max="4" step="0.05" value="1"><output id="tkSpeedOut">1×</output></label>
-      <p id="tkMsg" class="msg">Frame a view, press K to add it. [ and ] step through keys.</p>
     </div>
   </details>
 
@@ -269,16 +231,16 @@ details.more>.crowns,details.more>.track{margin:6px 0 10px}
 
   <details class="more" id="helpBox">
     <summary>Help</summary>
-    <p class="hint">Click a piece, then a highlighted square. Right-drag on the board: arrow (Shift red, Alt blue, both green). Right-click: circle. Arrows stay with their move. Right-drag off the board, or press-hold-drag: turn the board. Scroll or pinch: zoom.</p>
-    <p class="hint">Keys: ←/→ step, Space play, 1-7 shots, K / Shift+K / Delete / [ ] / X track keys, G free camera, Esc stops a take.</p>
+    <p class="hint">Click a piece, then a highlighted square. Drag: turn the view (right-drag off the board too). Scroll or pinch: zoom. Right-drag on the board: arrow (Shift red, Alt blue, both green). Right-click: circle. Arrows stay with their move.</p>
+    <p class="hint">Keys: ←/→ step, Space play, Esc stops a take.</p>
   </details>
   <p class="hint credit">Hooded figure: <a href="https://sketchfab.com/3d-models/pbr-shadowkin-mage-rigged-7aab96637055455297d158584b1602cd" target="_blank" rel="noopener">PBR Shadowkin Mage (Rigged)</a> by Ferocious Industries, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Changed: seated and posed, textures compressed, painted black. Pieces: <a href="https://polyhaven.com/a/chess_set" target="_blank" rel="noopener">Chess Set</a> by Riley Queen, Poly Haven (CC0). Openings: <a href="https://github.com/lichess-org/chess-openings" target="_blank" rel="noopener">Lichess chess-openings</a> (CC0). Grades: <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener">Stockfish.js 19</a> (GPL-3.0).</p>
 </aside>
 </main>
 <script type="module">
 import * as THREE from 'three';
-import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {BokehPass} from 'three/addons/postprocessing/BokehPass.js';
@@ -431,31 +393,7 @@ scene.environment=new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironme
 scene.environmentIntensity=.5;
 const camera=new THREE.PerspectiveCamera(40,1,.1,200);
 
-// controls: right button orbits, left button never does (it picks pieces); hold-then-drag orbits too
-const controls=new OrbitControls(camera,renderer.domElement);
-controls.enableDamping=true;controls.minDistance=6.5;controls.maxDistance=60;controls.maxPolarAngle=Math.PI*.5;controls.minPolarAngle=.05;controls.enablePan=false;controls.zoomToCursor=true;
-controls.mouseButtons={LEFT:-1,MIDDLE:THREE.MOUSE.DOLLY,RIGHT:THREE.MOUSE.ROTATE};
-controls.touches={ONE:-1,TWO:THREE.TOUCH.DOLLY_PAN};
-let flipped=false;
-// two viewpoints: overhead (default) and seated first person behind your pieces; the camera glides between them
-// camera shots; keys 1-7 jump to them. Flip view turns every shot round to Black's side.
-const VIEWS={
-  top:{n:'Overhead',p:[0,12.5,9],t:[0,0,-.4],fov:40},
-  seat:{n:'Seat',p:[0,7.4,11.2],t:[0,-.2,-1.2],fov:52},
-  player:{n:'Player',p:[2.5,6.5,-13],t:[0,2.2,8],fov:40},
-  side:{n:'Side',p:[16,5,1.5],t:[0,.4,1.5],fov:38},
-  low:{n:'Low board',p:[-6.5,1.6,-5.5],t:[0,.3,.5],fov:44},
-  shoulder:{n:'Over shoulder',p:[-9.5,15.5,21],t:[0,-1,-2],fov:36},
-  down:{n:'Top-down',p:[0,17,.01],t:[0,0,0],fov:36}};
-const SHOT_KEYS=Object.keys(VIEWS);
-let view='top',camTw=null,camCut=false;
-function placeCam(anim=true){
-  const v=VIEWS[view],sg=flipped?-1:1,p=new THREE.Vector3(v.p[0]*sg,v.p[1],v.p[2]*sg),t=new THREE.Vector3(v.t[0]*sg,v.t[1],v.t[2]*sg);
-  if(camera.aspect<1&&view!=='seat')p.sub(t).multiplyScalar(1+.45*(1-camera.aspect)).add(t); // tall frames (Shorts): step back so the board fits across
-  if(!anim||camCut||matchMedia('(prefers-reduced-motion: reduce)').matches){camera.position.copy(p);controls.target.copy(t);controls.enabled=true;controls.update();camTw=null;return}
-  camTw={p0:camera.position.clone(),t0:controls.target.clone(),p,t,k:0};controls.enabled=false;
-}
-placeCam(false);
+let flipped=false; // the camera is in its own section, before the loop
 
 // lights
 scene.add(new THREE.HemisphereLight(0xfff4e0,0x2a1c12,.55));
@@ -943,7 +881,7 @@ try{
   composer.addPass(new RenderPass(scene,camera));
   const ao=new GTAOPass(scene,camera,1,1);ao.blendIntensity=.9;
   ao.updateGtaoMaterial({radius:.35,distanceExponent:1.5,thickness:1,scale:1});
-  // depth of field (Captura's DOF): off until Focus blur is raised; it renders the scene's depth once more, so it costs nothing while off
+  // depth of field: the director turns it on for a strong push in; it renders the scene's depth once more, so it costs nothing while off
   bokeh=new BokehPass(scene,camera,{focus:10,aperture:0,maxblur:.005});bokeh.enabled=false;
   const top=new RenderPass(overlay,camera);top.clear=false;
   composer.addPass(ao);composer.addPass(bokeh);composer.addPass(top);composer.addPass(new OutputPass());composer.addPass(new SMAAPass());
@@ -1009,7 +947,6 @@ function doMove(m,promoT='Q',fromLine=false){
   moveList.push(sn);
   history.push({state,lastMove,cap:next.captured});
   state=next;lastMove=m;sel=-1;targets=[];sync(false);
-  if(fromLine&&typeof autoCam==='function')autoCam();
   // the move lands later than sync() shows it: until then the captured piece stays on the board, and a promoting pawn stays a pawn
   const holdLanding=()=>{if(reduce)return;const capMesh=next.captured?meshes.get(next.captured.id):null;if(capMesh)capMesh.visible=true;
     let pawn=null,newMesh=null;
@@ -1062,51 +999,33 @@ for(const[c,id]of[['w','crownW'],['b','crownB']]){
     lsSet('chess3d-crowns',JSON.stringify(crownChoice));
     for(const g of meshes.values())if(g.userData.kc===c)dressKing(g)};
 }
-$('flip').onclick=()=>{flipped=!flipped;placeCam();drawMarks()};
-function setShot(k){if(!VIEWS[k])return;setFly(false);stopTrack();view=k;resize();placeCam();
-  for(const b of $('shots').children)b.setAttribute('aria-pressed',b.dataset.k===k)}
-$('shots').innerHTML=SHOT_KEYS.map((k,i)=>`<button data-k="${k}" aria-pressed="${k===view}"><kbd>${i+1}</kbd>${VIEWS[k].n}</button>`).join('');
-$('shots').onclick=e=>{const b=e.target.closest('button');if(b)setShot(b.dataset.k)};
-$('camMove').onchange=e=>{camCut=e.target.value==='cut'};
-$('orbit').onchange=e=>{controls.autoRotate=e.target.value==='1';controls.autoRotateSpeed=.35};
-addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))return;
-  const i=+e.key;if(i>=1&&i<=SHOT_KEYS.length){setShot(SHOT_KEYS[i-1]);e.preventDefault()}});
+$('flip').onclick=()=>{flipped=!flipped;camHome();drawMarks()};
 $('hd').onclick=()=>{if(!composer)return;hd=!hd;$('hd').setAttribute('aria-pressed',hd);
   sun.shadow.mapSize.setScalar(hd?4096:2048);sun.shadow.map?.dispose();sun.shadow.map=null;
   for(const mt of [mats.w,mats.b,toon.w,toon.b,topMat,sideMat])mt.needsUpdate=true};
 if(!composer){$('hd').disabled=true;$('hd').setAttribute('aria-pressed','false');$('hd').title='High quality is not available in this browser'}
 
 /* ---------- pointer input ---------- */
-// left button / one finger: tap picks a piece or square. Press and hold (~0.3 s) then drag turns the board.
+// left button / one finger: a tap picks a piece or square
 const cvs=renderer.domElement,ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
 const pointers=new Map();let press=null;
 const toNdc=e=>{const r=cvs.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ndc,camera)};
-const cancelPress=()=>{if(press){clearTimeout(press.timer);press=null;cvs.style.cursor=''}};
+const cancelPress=()=>{press=null};
 cvs.addEventListener('pointerdown',e=>{
   pointers.set(e.pointerId,e);
   if(pointers.size>1){cancelPress();return}
   if(e.button!==0)return;
-  press={id:e.pointerId,x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,orbit:false,moved:false};
-  press.timer=setTimeout(()=>{if(press&&!press.moved){press.orbit=true;cvs.style.cursor='grabbing';try{cvs.setPointerCapture(press.id)}catch{}}},300);
+  press={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};
 });
-const sph=new THREE.Spherical(),off=new THREE.Vector3();
 cvs.addEventListener('pointermove',e=>{
-  if(press&&e.pointerId===press.id){
-    if(Math.hypot(e.clientX-press.x,e.clientY-press.y)>8)press.moved=true;
-    if(press.orbit){
-      off.copy(camera.position).sub(controls.target);sph.setFromVector3(off);
-      sph.theta-=(e.clientX-press.lx)*.008;sph.phi=Math.min(controls.maxPolarAngle,Math.max(controls.minPolarAngle,sph.phi-(e.clientY-press.ly)*.008));
-      off.setFromSpherical(sph);camera.position.copy(controls.target).add(off);camera.lookAt(controls.target);
-    }
-    press.lx=e.clientX;press.ly=e.clientY;return;
-  }
+  if(press&&e.pointerId===press.id){if(Math.hypot(e.clientX-press.x,e.clientY-press.y)>8)press.moved=true;return}
   if(e.pointerType==='mouse'&&!e.buttons){toNdc(e);cvs.style.cursor=ray.intersectObjects([...meshes.values()].filter(g=>g.visible),true).length?'pointer':''}
 });
 const endPointer=e=>{
   pointers.delete(e.pointerId);
   if(!press||e.pointerId!==press.id)return;
   const p=press;cancelPress();
-  if(e.type!=='pointerup'||p.orbit||p.moved)return;
+  if(e.type!=='pointerup'||p.moved)return;
   toNdc(e);
   const hit=ray.intersectObjects([...[...meshes.values()].filter(g=>g.visible),board],true)[0];if(!hit)return;
   let o=hit.object;while(o&&!o.userData.id&&o!==board)o=o.parent;
@@ -1582,7 +1501,7 @@ function updateHood(dt,t){
     A.grip=act+A.restGrip*(1-act);A.rest=1-act;
     if(!act){A.W.y+=Math.sin(t*1.1+k)*.02}
     hood.solveArm(A)}
-  // fade the body when it comes between the camera and the board (seat view, or leaning in under the overhead camera); the arms stay
+  // fade the body when it comes between the camera and the board (seat view, or leaning in under a high camera); the arms stay
   // a part counts when it is on screen and close to the camera
   // with the model, the seat view (the camera inside its hood) cuts the figure at the table's edge instead of fading it
   let a=1;const seat=!!H0.model&&H0.model.headRest.distanceTo(camera.position)<4.5;
@@ -1785,17 +1704,14 @@ $('flat').onclick=()=>setFlat(!flat);
 /* ---------- record mode: clean frame, fade in from black, play the line, hold, fade out, loop ---------- */
 let rec=null,frame='full',vid=null;
 const FRAMES={full:'',sh:'9:16',wide:'16:9',sq:'1:1'};
-function setFrame(k){frame=k;fig.dataset.frame=FRAMES[k];requestAnimationFrame(()=>{resize();placeCam(false)})}
+function setFrame(k){frame=k;fig.dataset.frame=FRAMES[k];requestAnimationFrame(()=>{resize();camHome(true)})}
 $('frame').onchange=e=>setFrame(e.target.value);
 const fadeEl=$('fadeBlack'),capEl=$('caption');
 const fadeTo=(on,ms)=>{fadeEl.style.transition=`opacity ${ms}ms ease`;fadeEl.style.opacity=on?1:0};
-const autoShots=()=>camera.aspect<1?['player','top','low','down']:['player','side','low','top']; // tall frames get shots that fit them
 const wait=ms=>new Promise(r=>{rec.timer=setTimeout(r,ms)});
 async function take(){
   const R=rec;if(!R)return;
-  fadeTo(true,0);stopPlay();goTo(0);emblemRise(); // the emblem comes up out of the table again in every take
-  if(R.auto){R.cam=0;camCutOnce(autoShots()[0])}
-  if(R.track)playTrack(false); // Cinematic Mode: the take's camera runs the track from key 1, from the first frame
+  fadeTo(true,0);stopPlay();goTo(0);emblemRise();camTake(Math.max(CAM.reveal.min,+$('leadIn').value+.6)); // the emblem comes up out of the table again in every take; the director starts over
   capEl.textContent=$('recTitle').value.trim();capEl.hidden=!capEl.textContent;
   await wait(120);if(rec!==R)return;fadeTo(false,600);
   await wait(+$('leadIn').value*1000);if(rec!==R)return;
@@ -1803,29 +1719,24 @@ async function take(){
   while(busy()){await wait(80);if(rec!==R)return}
   await wait(+$('hold').value*1000);if(rec!==R)return;
   fadeTo(true,500);await wait(700);if(rec!==R)return;
-  if(R.track){track.play=null}
   if($('loop').value==='1'&&!vid)take();else stopRec(true); // a video file is one take
 }
-function camCutOnce(k){const c=camCut;camCut=true;setShot(k);camCut=c}
-// with auto camera the shot changes every second move
-function autoCam(){if(!rec||!rec.auto)return;if(ply%2===1&&ply>1){const A=autoShots();rec.cam=(rec.cam+1)%A.length;setShot(A[rec.cam])}}
-async function startRec(){
+const REC_HINT='Saves a video file when the take ends. Esc cancels.';
+async function startRec(save=true){ // save=false: a preview, the same take without the file
+  if(rec)return;
   if(!line.length){$('recMsg').textContent='Load or play a line first.';return}
-  const useTrack=$('autoCam').value==='2';if(useTrack&&!track.keys.length){$('recMsg').textContent='Add camera keys first, or pick another camera.';return}
-  const toFile=$('recOut').value==='file';
-  if(toFile&&!videoType()){$('recMsg').textContent='This browser cannot save video. Use Chrome or Edge, or pick Screen (OBS).';return}
-  setFly(false);if(toFile&&flat)setFlat(false);
-  rec={timer:0,auto:$('autoCam').value==='1',track:useTrack,cam:0};document.body.classList.add('rec');sel=-1;targets=[];
-  if(!toFile)try{await document.documentElement.requestFullscreen?.({navigationUI:'hide'})}catch{}
+  if(save&&!videoType()){$('recMsg').textContent='This browser cannot save video. Use Chrome or Edge.';return}
+  if(flat)setFlat(false);
+  rec={timer:0,save};document.body.classList.add('rec');sel=-1;targets=[];
   await new Promise(requestAnimationFrame);if(!rec)return; // the clean layout is in place
-  if(toFile)startVideo();
-  resize();if(!rec.track)placeCam(false);take();
+  if(save)startVideo();else $('recMsg').textContent='Previewing the take. Esc stops.';
+  resize();take();
 }
 function stopRec(done,why){
-  if(!rec)return;clearTimeout(rec.timer);rec=null;stopPlay();stopTrack();
+  if(!rec)return;const save=rec.save;clearTimeout(rec.timer);rec=null;stopPlay();camFree();
+  if(!save)$('recMsg').textContent=REC_HINT;
   if(vid)endVideo(done,why);
   document.body.classList.remove('rec');fadeTo(false,0);capEl.hidden=true;
-  if(document.fullscreenElement)document.exitFullscreen?.().catch(()=>{});
   requestAnimationFrame(resize);
 }
 
@@ -1871,130 +1782,9 @@ function endVideo(save,why){
     $('recMsg').textContent=`Saved ${name} to your downloads.`};
   mr.stop();
 }
-const recHint=()=>{$('recMsg').textContent=$('recOut').value==='file'?'Saves a video file when the take ends. Esc cancels.':'Start OBS first. Esc stops.'};
-$('recOut').value=lsGet('chess3d-recout')==='screen'?'screen':'file';recHint();
-$('recOut').onchange=e=>{lsSet('chess3d-recout',e.target.value);recHint()};
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&vid)stopRec(false,'Stopped, nothing saved: a video only records while its tab is in front.')});
-$('recBtn').onclick=startRec;
+$('recBtn').onclick=()=>startRec(true);$('previewBtn').onclick=()=>startRec(false);
 addEventListener('keydown',e=>{if(e.key==='Escape'&&rec)stopRec()});
-document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&rec)stopRec()});
-
-/* ---------- camera track, after Warframe's Captura (Advanced Camera Controls + Cinematic Mode): numbered keys, each with a travel time to
-   the next and an optional hold, played back smoothly with everything hidden. The set never moves, only the camera and the pieces. ---------- */
-const TRACK_MAX=50,TRACK_STORE='chess3d-camtrack';
-const track={keys:[],sel:-1,play:null,speed:1};
-// a key is stored on White's side and mirrored when the view is flipped, as the shots are
-const KEY_DEFAULT={dur:2,hold:0,stop:false};
-function keyFromView(){const sg=flipped?-1:1,p=camera.position,t=controls.target;
-  return{p:[p.x*sg,p.y,p.z*sg],t:[t.x*sg,t.y,t.z*sg],fov:camera.fov,roll:fly.on?fly.roll:0}}
-const keyVals=k=>[k.p[0],k.p[1],k.p[2],k.t[0],k.t[1],k.t[2],k.fov,k.roll];
-// timing: the camera arrives at key i at arrive[i], waits hold[i], then takes dur[i] to reach key i+1
-function trackTimes(){const K=track.keys,arrive=[];let t=0;for(let i=0;i<K.length;i++){arrive.push(t);if(i<K.length-1)t+=K[i].hold+K[i].dur}
-  return{arrive,total:K.length?t+K[K.length-1].hold:0}}
-// smooth in time, not only in shape: a cubic Hermite per travel segment, with Catmull-Rom tangents measured per second so the speed carries
-// across keys of different durations; the camera eases to a halt at the ends, at a held key, or at a key marked stop
-function trackTangent(i,arrive,V){const K=track.keys;
-  if(i===0||i===K.length-1||K[i].stop||K[i].hold>0)return V[i].map(()=>0);
-  const dt=arrive[i+1]-(arrive[i-1]+K[i-1].hold);return dt>1e-6?V[i].map((_,c)=>(V[i+1][c]-V[i-1][c])/dt):V[i].map(()=>0)}
-const _tv=new Array(8).fill(0);
-function trackSample(tau){const K=track.keys,{arrive}=trackTimes(),V=K.map(keyVals);
-  if(K.length===1||tau<=0){V[0].forEach((v,c)=>_tv[c]=v);return _tv}
-  for(let i=0;i<K.length-1;i++){const leave=arrive[i]+K[i].hold,next=arrive[i+1];
-    if(tau<leave){V[i].forEach((v,c)=>_tv[c]=v);return _tv}
-    if(tau<next){const h=next-leave,u=(tau-leave)/h,u2=u*u,u3=u2*u,m0=trackTangent(i,arrive,V),m1=trackTangent(i+1,arrive,V);
-      const h00=2*u3-3*u2+1,h10=u3-2*u2+u,h01=-2*u3+3*u2,h11=u3-u2;
-      for(let c=0;c<8;c++)_tv[c]=h00*V[i][c]+h10*h*m0[c]+h01*V[i+1][c]+h11*h*m1[c];return _tv}}
-  V[K.length-1].forEach((v,c)=>_tv[c]=v);return _tv}
-// the action: a damped point on the piece gliding now, else on the last move's square, else the board's middle (Captura's Look at Character)
-const FOCUS_DAMP=4,FOCUS_UP=.6;
-const look={follow:false,blur:0,focus:new THREE.Vector3(0,FOCUS_UP,0),aim:new THREE.Vector3(0,FOCUS_UP,0)};
-function updateFocus(dt){let g=landing?.glide;if(!g?.userData.anim)g=null;
-  if(!g)for(const m of meshes.values())if(m.visible&&m.userData.anim&&!(m.userData.anim.delay>0)){g=m;break}
-  if(g)look.aim.set(g.position.x,g.position.y+FOCUS_UP,g.position.z);else if(lastMove){const[x,z]=xz(lastMove.to);look.aim.set(x,FOCUS_UP,z)}else look.aim.set(0,FOCUS_UP,0);
-  const F=look.focus;F.set(THREE.MathUtils.damp(F.x,look.aim.x,FOCUS_DAMP,dt),THREE.MathUtils.damp(F.y,look.aim.y,FOCUS_DAMP,dt),THREE.MathUtils.damp(F.z,look.aim.z,FOCUS_DAMP,dt));
-  // depth of field focuses on what the camera looks at: the piece when following, else the view's target. Off in the seat view and while the
-  // figure is faded, since the blur's depth pass would see the hidden hood and blur the board behind it
-  if(bokeh){bokeh.enabled=hd&&look.blur>0&&!hood.seat&&hood.fade===1;
-    if(bokeh.enabled){const u=bokeh.uniforms;u.focus.value=camera.position.distanceTo(look.follow?F:controls.target);u.aperture.value=look.blur*BLUR_APERTURE;u.maxblur.value=.002+look.blur*.0025}}}
-const BLUR_APERTURE=.0015; // aperture per step of Focus blur, tuned by eye at this scene's scale
-const _tt=new THREE.Vector3();
-function applyTrackPose(v){const sg=flipped?-1:1;
-  camera.position.set(v[0]*sg,v[1],v[2]*sg);_tt.set(v[3]*sg,v[4],v[5]*sg);if(look.follow&&track.play)_tt.copy(look.focus);camera.up.set(0,1,0);camera.lookAt(_tt);camera.rotateZ(v[7]);
-  if(Math.abs(camera.fov-v[6])>1e-4){camera.fov=v[6];camera.updateProjectionMatrix()}
-  controls.target.copy(_tt)}
-function playTrack(loop=false){if(!track.keys.length){tkMsg('Add a key first (K).');return false}
-  if(fly.on)setFly(false);
-  camTw=null;controls.autoRotate=false;controls.enabled=false;track.play={t:0,loop};applyTrackPose(trackSample(0));tkUI();return true}
-function stopTrack(){if(!track.play)return;track.play=null;camera.up.set(0,1,0);controls.enabled=true;controls.autoRotate=$('orbit').value==='1';
-  resize();controls.update();tkUI()}
-function updateTrack(dt){const P=track.play;if(!P)return;const{total}=trackTimes();P.t+=dt*track.speed;
-  if(P.t>=total){if(P.loop&&total>0)P.t%=total;else{applyTrackPose(trackSample(total));if(!rec)stopTrack();else P.t=total;return}}
-  applyTrackPose(trackSample(P.t))}
-// jump straight to a key (a cut), to check its framing
-function gotoKey(i){const k=track.keys[i];if(!k)return;setFly(false);stopTrack();camTw=null;track.sel=i;applyTrackPose(keyVals(k));camera.up.set(0,1,0);controls.update();tkUI()}
-function saveTrack(){lsSet(TRACK_STORE,JSON.stringify(track.keys))}
-try{const sv=JSON.parse(localStorage.getItem(TRACK_STORE)||'null');if(Array.isArray(sv))track.keys=sv.filter(k=>Array.isArray(k?.p)&&Array.isArray(k?.t)).slice(0,TRACK_MAX)}catch{}
-function tkMsg(t){$('tkMsg').textContent=t}
-function tkEdit(){stopTrack();saveTrack();tkUI()} // any edit stops playback, as in Captura
-function addKey(){$('trackBox').open=true;if(track.keys.length>=TRACK_MAX){tkMsg(`The track holds up to ${TRACK_MAX} keys.`);return}
-  const i=track.sel>=0?track.sel+1:track.keys.length;track.keys.splice(i,0,{...keyFromView(),...KEY_DEFAULT});track.sel=i;tkEdit()}
-function setKey(){const k=track.keys[track.sel];if(!k){tkMsg('Select a key to update.');return}Object.assign(k,keyFromView());tkEdit()}
-function delKey(){if(track.sel<0)return;track.keys.splice(track.sel,1);track.sel=Math.min(track.sel,track.keys.length-1);tkEdit()}
-function tkUI(){const L=$('tkList'),{arrive,total}=trackTimes();
-  $('tkPlay').setAttribute('aria-pressed',!!track.play);$('tkPlay').lastChild.textContent=track.play?'Stop':'Play';
-  if(!track.keys.length){L.innerHTML='<li class="empty">No keys yet</li>';return}
-  L.innerHTML=track.keys.map((k,i)=>`<li data-i="${i}" aria-selected="${i===track.sel}"><b>${i+1}</b>`+
-    (i<track.keys.length-1?`<label>to next <input type="number" data-f="dur" min="0" max="20" step="0.1" value="${k.dur}" aria-label="Key ${i+1}: seconds to the next key"></label>`:'<span>end</span>')+
-    `<label>hold <input type="number" data-f="hold" min="0" max="10" step="0.1" value="${k.hold}" aria-label="Key ${i+1}: seconds to hold"></label>`+
-    `<label title="Ease to a stop here"><input type="checkbox" data-f="stop" ${k.stop?'checked':''} aria-label="Key ${i+1}: stop here">stop</label></li>`).join('');
-  if(!track.play)tkMsg(`${track.keys.length} key${track.keys.length>1?'s':''}, ${total.toFixed(1)} s at 1×. Key ${track.sel+1||'–'} selected.`)}
-$('tkList').addEventListener('click',e=>{if(e.target.closest('input,label'))return;const li=e.target.closest('li[data-i]');if(li)gotoKey(+li.dataset.i)});
-$('tkList').addEventListener('change',e=>{const li=e.target.closest('li[data-i]'),f=e.target.dataset.f;if(!li||!f)return;const k=track.keys[+li.dataset.i];
-  if(f==='stop')k.stop=e.target.checked;else{const lim=f==='dur'?[0,20]:[0,10];k[f]=Math.min(lim[1],Math.max(lim[0],Math.round((+e.target.value||0)*10)/10))}
-  track.sel=+li.dataset.i;tkEdit()});
-$('tkAdd').onclick=addKey;$('tkSet').onclick=setKey;$('tkDel').onclick=delKey;
-$('tkPlay').onclick=()=>{if(track.play)stopTrack();else playTrack()};
-$('tkLook').onchange=e=>{look.follow=e.target.value==='1'};
-$('tkBlur').oninput=e=>{look.blur=+e.target.value;$('tkBlurOut').textContent=look.blur?look.blur.toFixed(1):'Off'};
-$('tkSpeed').oninput=e=>{track.speed=+e.target.value;$('tkSpeedOut').textContent=track.speed.toFixed(2).replace(/\.?0+$/,'')+'×'};
-addEventListener('keydown',e=>{if(rec||e.ctrlKey||e.metaKey||e.altKey||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))return;
-  const k=e.key;
-  if(k==='k'||k==='K'){e.shiftKey?setKey():addKey();e.preventDefault()}
-  else if(k==='Delete'){delKey();e.preventDefault()}
-  else if(k==='['){gotoKey(Math.max(0,(track.sel<0?0:track.sel-1)));e.preventDefault()}
-  else if(k===']'){gotoKey(Math.min(track.keys.length-1,track.sel+1));e.preventDefault()}
-  else if(k==='x'||k==='X'){$('tkPlay').click();e.preventDefault()}});
-// free camera (Captura's G): fly anywhere to frame a key. WASD move, Space / C up and down, Shift 4x, Q / E roll, right-drag looks;
-// G or Esc hands the view back to the orbit camera. C, not Ctrl, for down: Ctrl+W would close the tab
-const FLY={speed:4,fast:4,roll:Math.PI/6,look:.0025,minY:tableY+.3,maxR:40};
-const fly={on:false,yaw:0,pitch:0,roll:0,held:new Set()},_fe=new THREE.Euler(0,0,0,'YXZ'),_fv=new THREE.Vector3(),_fr=new THREE.Vector3();
-function setFly(on){if(fly.on===on)return;fly.on=on;drawing=null;fly.held.clear();$('tkFly').setAttribute('aria-pressed',on);
-  if(on){$('trackBox').open=true;stopTrack();camTw=null;controls.enabled=false;controls.autoRotate=false;_fe.setFromQuaternion(camera.quaternion,'YXZ');fly.yaw=_fe.y;fly.pitch=_fe.x;fly.roll=_fe.z;
-    tkMsg('Free camera: WASD move, Space / C up and down, Shift fast, Q / E roll, right-drag to look. K adds a key. G or Esc leaves.')}
-  else{camera.getWorldDirection(_fv);controls.target.copy(camera.position).addScaledVector(_fv,Math.max(4,camera.position.length()));
-    fly.roll=0;camera.up.set(0,1,0);controls.enabled=true;controls.autoRotate=$('orbit').value==='1';controls.update();tkUI()}}
-function updateFly(dt){const H=fly.held,k=(a,b)=>(H.has(a)?1:0)-(H.has(b)?1:0);
-  fly.roll+=k('q','e')*FLY.roll*dt;
-  _fe.set(fly.pitch,fly.yaw,0,'YXZ');camera.quaternion.setFromEuler(_fe);
-  const v=FLY.speed*(H.has('shift')?FLY.fast:1)*dt;
-  camera.getWorldDirection(_fv);_fr.crossVectors(_fv,camera.up).normalize();
-  camera.position.addScaledVector(_fv,k('w','s')*v).addScaledVector(_fr,k('d','a')*v);camera.position.y+=k(' ','c')*v;
-  camera.position.y=Math.max(FLY.minY,camera.position.y);if(camera.position.length()>FLY.maxR)camera.position.setLength(FLY.maxR);
-  camera.rotateZ(fly.roll)}
-const FLY_KEYS=new Set(['w','a','s','d',' ','c','q','e','shift']);
-addEventListener('keydown',e=>{if(rec||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))return;const k=e.key.toLowerCase();
-  if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&k==='g'){setFly(!fly.on);e.preventDefault();e.stopImmediatePropagation();return}
-  if(!fly.on)return;
-  if(k==='escape'){setFly(false);e.preventDefault();e.stopImmediatePropagation();return}
-  if(FLY_KEYS.has(k)&&!e.ctrlKey&&!e.metaKey){fly.held.add(k);e.preventDefault();e.stopImmediatePropagation()}},{capture:true}); // before the line's Space / arrow keys
-addEventListener('keyup',e=>fly.held.delete(e.key.toLowerCase()));
-addEventListener('blur',()=>fly.held.clear());
-renderer.domElement.addEventListener('pointermove',e=>{if(!fly.on||!(e.buttons&2))return;
-  fly.yaw-=e.movementX*FLY.look;fly.pitch=Math.max(-1.5,Math.min(1.5,fly.pitch-e.movementY*FLY.look))});
-$('tkFly').onclick=()=>setFly(!fly.on);
-// taking hold of the camera stops a preview
-renderer.domElement.addEventListener('pointerdown',()=>{if(track.play&&!rec)stopTrack()});
-tkUI();
 
 /* ---------- move effects: check (the king shudders, red rings pulse out), checkmate (it shudders, then topples over) ---------- */
 // an effect waits until the move has landed (the hand, fish or glide is done), so it plays on the finished position
@@ -2310,10 +2100,10 @@ function updateArrows(dt){
 function arrows2D(){const w=shownMarks(),at=([f,r])=>{const c=flipped?7-f:f,rw=flipped?r:7-r;return`${(c+.5).toFixed(3)},${(rw+.5).toFixed(3)}`};
   return`<svg class="ar2" viewBox="0 0 8 8" aria-hidden="true">${w.map(mk=>mk.from===mk.to?`<circle cx="${at([mk.from%8,mk.from>>3]).split(',')[0]}" cy="${at([mk.from%8,mk.from>>3]).split(',')[1]}" r=".435" fill="none" stroke="${BRUSH_CSS[mk.c]}" stroke-width=".07" opacity="${ARROW.op}"/>`
     :`<polygon points="${arrowOutline(mk.from,mk.to,1).map(at).join(' ')}" fill="${BRUSH_CSS[mk.c]}" opacity="${mk.hint?ARROW.hintOp:ARROW.op}"/>`).join('')}</svg>`}
-// drawing: a right press on the board starts it (the camera then does not turn); anywhere else the right button still turns the camera
+// drawing: a right press on the board starts an arrow
 const brushOf=e=>e.shiftKey&&e.altKey?'G':e.shiftKey?'R':e.altKey?'B':'Y';
 function boardSquareAt(e){toNdc(e);const hit=ray.intersectObject(board,true)[0];if(!hit)return-1;const f=Math.floor(hit.point.x+4),rk=Math.floor(4-hit.point.z);return f>=0&&f<8&&rk>=0&&rk<8?rk*8+f:-1}
-cvs.addEventListener('pointerdown',e=>{if(e.button!==2||rec||flat||fly.on||track.play)return;const sq=boardSquareAt(e);if(sq<0)return;
+cvs.addEventListener('pointerdown',e=>{if(e.button!==2||rec||flat)return;const sq=boardSquareAt(e);if(sq<0)return;
   e.stopImmediatePropagation();e.preventDefault();drawing={id:e.pointerId,from:sq,to:sq,c:brushOf(e)};try{cvs.setPointerCapture(e.pointerId)}catch{}},{capture:true});
 cvs.addEventListener('pointermove',e=>{if(!drawing||e.pointerId!==drawing.id)return;const sq=boardSquareAt(e);if(sq>=0)drawing.to=sq;drawing.c=brushOf(e)});
 const endDraw=e=>{if(!drawing||e.pointerId!==drawing.id)return;const d=drawing;drawing=null;if(e.type==='pointerup'){toggleMark({from:d.from,to:d.to,c:d.c});ui()}draw2D()};
@@ -2506,12 +2296,110 @@ emblemRise();
 document.querySelectorAll('details.more[id]').forEach(d=>{try{d.open=localStorage.getItem('chess3d-open-'+d.id)==='1'}catch{}
   d.addEventListener('toggle',()=>{lsSet('chess3d-open-'+d.id,d.open?'1':'0')})});
 
+/* ---------- camera ----------
+   Editing: drag (or right-drag off the board, or one finger) turns the view round the board, scroll or pinch zooms; Reset view frames the
+   board again. In a take the director has it: a high reveal settles into the hero shot, each move draws the camera toward it, captures
+   and checks push in lower and closer, a brilliant or a blunder gets a slow push onto the piece, and mate ends circling the fallen king.
+   A shot is a target, a framing radius, an elevation and an azimuth; the distance is whatever fits that radius in the frame, so one shot
+   works in 9:16, 16:9 and 1:1 alike. The camera eases toward the wanted shot (critically damped), so it never cuts or jolts. */
+const CAM={fov:40,fovTall:55,         // vertical field of view, wide frames and tall ones
+  hero:{t:[0,0,-.8],r:6.1,rTall:5.2,el:.92}, // the whole board and the nameplate behind it, from 53° up behind the hooded player;
+                                       // a tall frame is limited by the board's width, so it can frame tighter
+  reveal:{t:[0,2.4,3.4],r:7.4,el:.3,az:Math.PI*.85,hold:.7,min:1.8}, // a take opens across the table facing the hooded player, holds while the
+                                       // picture fades up (s), then swings round behind it over the lead-in
+  close:{r:2.6,el:.5},mate:{r:3,el:.42,spin:.22}, // a push in on the action; mate: around the king, turning (rad/s)
+  sway:{az:.08,el:.035,azT:14,elT:19}, // the hero shot breathes: amplitude (rad) and period (s)
+  lean:.22,                            // a move to one side turns the camera that way (rad at full strength)
+  ease:{reveal:1.1,calm:2.2,fast:3.4,home:4.5}, // how fast the camera closes on the wanted shot (1/s)
+  beat:{move:.28,capture:.55,check:.6,grade:.72,mate:1}, // how far each kind of move pushes in (0 hero .. 1 close)
+  attack:.55,hold:{move:.5,capture:1.1,check:1.2,grade:1.6},release:1.6, // push in over attack s; after landing hold, then ease back over release s
+  style:{lively:1,calm:.6},
+  blur:{aperture:.0024,maxblur:.007},  // depth of field on a strong push in
+  orbit:{minD:6.5,maxD:40,minPolar:.05,maxPolar:Math.PI/2-.1},
+  focusDamp:4,focusUp:.6};
+const DRAMA=new Set(['brilliant','great','blunder']); // grades worth a push in
+const controls=new OrbitControls(camera,renderer.domElement);
+Object.assign(controls,{enableDamping:true,dampingFactor:.08,enablePan:false,zoomToCursor:false,rotateSpeed:.6,
+  minDistance:CAM.orbit.minD,maxDistance:CAM.orbit.maxD,minPolarAngle:CAM.orbit.minPolar,maxPolarAngle:CAM.orbit.maxPolar});
+controls.mouseButtons={LEFT:THREE.MOUSE.ROTATE,MIDDLE:THREE.MOUSE.DOLLY,RIGHT:THREE.MOUSE.ROTATE}; // a click without a drag still picks
+controls.touches={ONE:THREE.TOUCH.ROTATE,TWO:THREE.TOUCH.DOLLY_ROTATE};
+// the rig: what the camera shows, as a shot; 'free' = the orbit controls drive it, 'home' = easing back to the hero shot, 'take' = the director
+const rig={mode:'free',t:new THREE.Vector3(),r:CAM.hero.r,el:CAM.hero.el,az:0},want={t:new THREE.Vector3(),r:0,el:0,az:0};
+const _co=new THREE.Vector3(),_cf=new THREE.Vector3();
+const heroAz=()=>flipped?Math.PI:0;
+const fitFov=()=>{const v=THREE.MathUtils.degToRad(camera.fov);return Math.min(v,2*Math.atan(Math.tan(v/2)*camera.aspect))};
+const fitDist=r=>r/Math.sin(fitFov()/2);
+const wrapPi=a=>Math.atan2(Math.sin(a),Math.cos(a));
+function setHero(w){w.t.fromArray(CAM.hero.t);if(flipped)w.t.z*=-1;w.r=camera.aspect<1?CAM.hero.rTall:CAM.hero.r;w.el=CAM.hero.el;w.az=heroAz();return w}
+function applyRig(){const d=fitDist(rig.r),c=Math.cos(rig.el);
+  camera.position.set(rig.t.x+Math.sin(rig.az)*c*d,rig.t.y+Math.sin(rig.el)*d,rig.t.z+Math.cos(rig.az)*c*d);
+  camera.lookAt(rig.t);controls.target.copy(rig.t)}
+// read the shot back from wherever the orbit controls left the camera, so the next move starts from there
+function readRig(){rig.t.copy(controls.target);_co.copy(camera.position).sub(rig.t);const d=_co.length();
+  rig.el=Math.asin(THREE.MathUtils.clamp(_co.y/d,-1,1));rig.az=Math.atan2(_co.x,_co.z);rig.r=d*Math.sin(fitFov()/2)}
+function easeRig(dt,k){const a=1-Math.exp(-k*dt);rig.t.lerp(want.t,a);rig.r+=(want.r-rig.r)*a;rig.el+=(want.el-rig.el)*a;rig.az+=wrapPi(want.az-rig.az)*a}
+// the orbit controls keep a drag's momentum until update() spends it: spend it at once, before the rig takes the camera, or it comes back later
+function takeCamera(){controls.enableDamping=false;controls.update();controls.enableDamping=true;controls.enabled=false;readRig()}
+function camHome(now=false){if(rec)return;if(rig.mode==='free')takeCamera();controls.enabled=false;setHero(want);rig.mode='home';
+  if(now){readRig();rig.t.copy(want.t);rig.r=want.r;rig.el=want.el;rig.az=want.az;applyRig();rig.mode='free';controls.enabled=true;controls.update()}}
+// the director: one beat per move, an envelope that pushes in, holds while the move lands and its effect plays, then lets go
+const dir={t:0,ply:0,beat:null,reveal:null,s:0,focus:new THREE.Vector3(),aim:new THREE.Vector3(),style:'lively'};
+const revealPose={t:new THREE.Vector3(),r:0,el:0,az:0};
+function camTake(revealFor){if(rig.mode==='free')takeCamera();rig.mode='take';controls.enabled=false;dir.t=0;dir.ply=ply;dir.beat=null;dir.s=0;
+  setHero(want);const V=CAM.reveal,P=revealPose;P.t.fromArray(V.t);if(flipped)P.t.z*=-1;P.r=V.r;P.el=V.el;P.az=want.az+V.az;
+  dir.reveal={from:V.hold,to:V.hold+revealFor};rig.t.copy(P.t);rig.r=P.r;rig.el=P.el;rig.az=P.az;dir.focus.copy(want.t);applyRig()}
+function camFree(){if(rig.mode==='take'){rig.mode='home';setHero(want)}bokeh&&(bokeh.enabled=false)}
+function beatKind(i){const san=line[i]?.san||'';
+  return san.includes('#')?'mate':DRAMA.has(gradeAt(i))?'grade':san.includes('+')?'check':san.includes('x')?'capture':'move'}
+function actionPoint(out){ // the piece gliding now, else the last move's square, else the middle of the board
+  let g=landing?.glide;if(!g?.userData.anim)g=null;
+  if(!g)for(const m of meshes.values())if(m.visible&&m.userData.anim&&!(m.userData.anim.delay>0)){g=m;break}
+  if(dir.beat?.kind==='mate'){const k=kingSq(state.b,state.turn);if(k>=0){const[x,z]=xz(k);return out.set(x,CAM.focusUp,z)}}
+  if(g)return out.set(g.position.x,g.position.y+CAM.focusUp,g.position.z);
+  if(lastMove){const[x,z]=xz(lastMove.to);return out.set(x,CAM.focusUp,z)}
+  return out.set(0,CAM.focusUp,0)}
+function direct(dt){dir.t+=dt;
+  if(ply!==dir.ply){if(ply>dir.ply)dir.beat={i:ply-1,kind:beatKind(ply-1),t:0,landed:null,spin:dir.beat?.spin||0,from:dir.s};else dir.beat=null;dir.ply=ply} // from: carry on from where the last beat had the camera
+  const B=dir.beat;let s=0,k=CAM.ease.reveal,close=CAM.close;
+  if(B){B.t+=dt;if(B.kind!=='mate'){const g=beatKind(B.i);if(CAM.beat[g]>CAM.beat[B.kind])B.kind=g} // a grade can arrive after the move
+    if(B.landed===null&&B.t>.1&&!busy())B.landed=B.t;
+    const up=Math.min(1,B.t/CAM.attack),env=up*up*(3-2*up);
+    let down=1;if(B.kind!=='mate'&&B.landed!==null){const u=Math.min(1,Math.max(0,(B.t-B.landed-CAM.hold[B.kind])/CAM.release));down=1-u*u*(3-2*u)}
+    s=B.from+(CAM.beat[B.kind]*(B.kind==='mate'?1:CAM.style[dir.style])*down-B.from)*env;
+    k=s>.45?CAM.ease.fast:CAM.ease.calm;
+    if(B.kind==='mate'){close=CAM.mate;B.spin+=dt*CAM.mate.spin*env}
+    if(down<=0&&B.kind!=='mate')dir.beat=null}
+  dir.s=s;
+  dir.aim.copy(actionPoint(_cf));const F=dir.focus,fa=1-Math.exp(-CAM.focusDamp*dt);F.lerp(dir.aim,fa);
+  setHero(want);const sw=CAM.sway,TAU=2*Math.PI;
+  want.t.lerp(F,Math.min(1,s*1.1));want.r+=(close.r-want.r)*s;want.el+=(close.el-want.el)*s;
+  want.az+=sw.az*Math.sin(TAU*dir.t/sw.azT)+CAM.lean*s*THREE.MathUtils.clamp(F.x/3.5,-1,1)*(flipped?-1:1)+(B?.spin||0);
+  want.el+=sw.el*Math.sin(TAU*dir.t/sw.elT);
+  const Rv=dir.reveal;
+  if(Rv&&dir.t<Rv.to){ // the swing lands on the director's shot, the first move's push in included
+    const u=THREE.MathUtils.clamp((dir.t-Rv.from)/(Rv.to-Rv.from),0,1),e=u*u*u*(u*(u*6-15)+10),P=revealPose; // smootherstep
+    rig.t.lerpVectors(P.t,want.t,e);rig.r=P.r+(want.r-P.r)*e;rig.el=P.el+(want.el-P.el)*e;rig.az=P.az+wrapPi(want.az-P.az)*e}
+  else{dir.reveal=null;easeRig(dt,k)}
+  applyRig();
+  // depth of field on a strong push in, focused on the action; off while the figure is faded (its depth would blur the board behind it)
+  if(bokeh){bokeh.enabled=hd&&s>.4&&!hood.seat&&hood.fade===1;
+    if(bokeh.enabled){const u=bokeh.uniforms;u.focus.value=camera.position.distanceTo(F);u.aperture.value=CAM.blur.aperture*s;u.maxblur.value=CAM.blur.maxblur*s}}}
+function updateCam(dt){
+  if(rig.mode==='take'){direct(dt);return}
+  if(rig.mode==='home'){setHero(want);easeRig(dt,CAM.ease.home);applyRig(); // re-aimed every frame: the frame's shape can change on the way
+    if(rig.t.distanceTo(want.t)<.01&&Math.abs(rig.r-want.r)<.01&&Math.abs(rig.el-want.el)<.002&&Math.abs(wrapPi(want.az-rig.az))<.002){rig.mode='free';controls.enabled=true}
+    return}
+  controls.update();readRig()}
+$('camReset').onclick=()=>camHome();
+$('camStyle').value=dir.style=lsGet('chess3d-camstyle')==='calm'?'calm':'lively';
+$('camStyle').onchange=e=>{dir.style=e.target.value;lsSet('chess3d-camstyle',dir.style)};
+
 /* ---------- loop ---------- */
 const resize=()=>{const fw=fig.clientWidth,fh=fig.clientHeight,[w,h]=vid?[vid.w,vid.h]:[fw,fh]; // a video renders at its own size, scaled to fit on screen
   renderer.setPixelRatio(vid?1:Math.min(devicePixelRatio,2));renderer.setSize(w,h,false);b2.style.width=b2.style.height=Math.floor(Math.min(fw,fh)*.94)+'px';
   if(composer){composer.setPixelRatio(renderer.getPixelRatio());composer.setSize(w,h)}
-  camera.aspect=w/h;if(!track.play)camera.fov=VIEWS[view].fov+(w<h?15:0);camera.updateProjectionMatrix()};
-const ro=new ResizeObserver(resize);ro.observe(fig);resize();
+  camera.aspect=w/h;camera.fov=w<h?55:40;camera.updateProjectionMatrix()};
+const ro=new ResizeObserver(resize);ro.observe(fig);resize();camHome(true); // the first framing needs the figure's real shape
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const timer=new THREE.Timer();timer.connect(document);
 renderer.setAnimationLoop(()=>{
@@ -2522,12 +2410,8 @@ renderer.setAnimationLoop(()=>{
     g.position.lerpVectors(a.from,a.to,k);g.position.y=jolt+Math.sin(Math.PI*k)*(a.hop??.35*Math.min(1,a.from.distanceTo(a.to)/2));
     if(a.t>=1)g.userData.anim=null}
   if(landing?.glide&&!landing.glide.userData.anim)land(); // a piece moving on its own lands as its glide ends
-  if(camTw){camTw.k=Math.min(1,camTw.k+dt/.8);const e=camTw.k<.5?4*camTw.k**3:1-(-2*camTw.k+2)**3/2;
-    camera.position.lerpVectors(camTw.p0,camTw.p,e);controls.target.lerpVectors(camTw.t0,camTw.t,e);
-    if(camTw.k>=1){camTw=null;controls.enabled=true}}
+  updateCam(dt);
   updateFish(dt,timer.getElapsed());updateHood(dt,timer.getElapsed());updateFx(dt);updateEyes(dt);updateArrows(dt);updateEmblem(dt,timer.getElapsed());updatePlaque(dt);
-  updateFocus(dt);
-  if(track.play)updateTrack(dt);else if(fly.on)updateFly(dt);else controls.update();
   if(flat){}else if(composer&&hd)composer.render();else{renderer.render(scene,camera);renderer.autoClear=false;renderer.render(overlay,camera);renderer.autoClear=true}
   if(vid)videoFrame();
 });
