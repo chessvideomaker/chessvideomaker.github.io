@@ -227,6 +227,7 @@ details.more>.crowns{margin:6px 0 10px}
       <label for="pieceSpeed">Glide <input id="pieceSpeed" type="range" min="0" max="5" step="0.1" value="1" aria-describedby="pieceSpeedOut"></label>
       <p id="pieceSpeedOut">1×</p>
       <label for="arrowStyle">Arrows <select id="arrowStyle"><option value="straight">Straight</option><option value="arc">Arc</option></select></label>
+      <label for="bookArrows">Book <select id="bookArrows" title="On the first moves of a line, arrows for the moves the named openings play there (the most played first, up to 5); the line's own move is solid"><option value="3">First 3 moves</option><option value="0">Off</option></select></label>
       <label for="autoArrows">Auto <select id="autoArrows"><option value="off">Off</option><option value="check">Checks</option><option value="next">Checks + next</option></select></label>
       <label for="plaqueOn" title="A nameplate on the table naming the opening the line is in">Opening name <select id="plaqueOn"><option value="1">Shown</option><option value="0">Hidden</option></select></label>
       <label for="gradeShow" title="Move grades from Stockfish: icons in the move list, and a badge over the piece that moved">Grades <select id="gradeShow"><option value="all">All moves</option><option value="key">Key moves</option><option value="off">Off</option></select></label>
@@ -1565,6 +1566,11 @@ function updateHood(dt,t){
 /* ---------- lines: paste PGN, SAN, UCI or a FEN, pick a named trap, then step through, rewind and play ---------- */
 // line: every move loaded or played, {m,promoT,san}; ply: how many of them are on the board. Undo and rewind keep the rest for redo.
 let line=[],ply=0,startFEN=null,playing=null,lineStart={turn:'w',fm:1};
+// book arrows (see bookMarks): how many plies get them, how many at most, their colour
+const BOOK={plies:3,max:5,c:'B'};
+let bookPlies=+(lsGet('chess3d-book')??BOOK.plies)||0;
+const bookNext=new Map(); // the moves so far ("e4 e5") -> Map(next move -> how many named lines play it)
+
 // beat: how many of this ply's drawn arrows have been stepped through; each arrow is a step of its own between moves, shown alone
 let beat=0;
 const TRAPS=[
@@ -1654,7 +1660,7 @@ const named=TRAPS.map(([name,pgn])=>({name,pgn,eco:'',trap:1,key:fold(name+' tra
 let openingsReady=false,pickHits=[],pickAt=-1;
 fetch('data/openings.txt').then(r=>{if(!r.ok)throw new Error(r.status);return r.text()}).then(t=>{
   for(const row of t.split('\n').slice(1)){const[eco,name,pgn]=row.split('\t');if(pgn)named.push({eco,name,pgn:pgn.trim(),key:fold(eco+' '+name)})}
-  openingsReady=true;$('openSearch').placeholder=`Search ${named.length.toLocaleString()} openings and traps`;ui(); /* book moves can be graded now */if(pickOpen())renderPick()})
+  openingsReady=true;indexBook(named);if(!busy())drawMarks();$('openSearch').placeholder=`Search ${named.length.toLocaleString()} openings and traps`;ui(); /* book moves can be graded now */if(pickOpen())renderPick()})
   .catch(err=>{console.warn('The opening list could not load; the traps are still there',err);openingsReady=null;if(pickOpen())renderPick()});
 const tail=pgn=>{const t=pgn.split(' ');return t.length>12?'… '+t.slice(-9).join(' '):pgn}; // the moves under a name: the end tells same-named lines apart
 const pickOpen=()=>!$('openList').hidden;
@@ -2078,7 +2084,20 @@ function shownMarks(){const list=marksAt(ply),a=arrowsAt(ply);return[...list.fil
 // what the automatic arrows say about the position on the board
 function refreshAutoMarks(){autoMarks=[];
   if(autoArrows!=='off'&&inCheck(state)){const k=kingSq(state.b,state.turn);for(const f of checkers(state))autoMarks.push({from:f,to:k,c:'O',auto:1})}
-  if(autoArrows==='next'&&ply<line.length){const{m}=line[ply];autoMarks.push({from:m.from,to:m.to,c:'Y',auto:1,hint:1})}}
+  const book=bookMarks();autoMarks.push(...book);
+  if(autoArrows==='next'&&ply<line.length&&!book.length){const{m}=line[ply];autoMarks.push({from:m.from,to:m.to,c:'Y',auto:1,hint:1})}}
+/* book moves: on the first plies of a line from the start position, an arrow for each move the named openings (data/openings.txt and the
+   traps) play there, the most played first, at most BOOK.max; the move the line itself plays is solid and always among them, the rest see-through */
+const bareSan=x=>x.replace(/[+#!?]+$/,'');
+function indexBook(list){bookNext.clear();
+  for(const o of list){const t=o.pgn.split(/\s+/).filter(x=>x&&!/^\d+\.+$/.test(x)&&!/^(1-0|0-1|1\/2-1\/2|\*)$/.test(x)).map(bareSan);
+    for(let i=0;i<Math.min(t.length,BOOK.plies);i++){const k=t.slice(0,i).join(' ');let m=bookNext.get(k);if(!m)bookNext.set(k,m=new Map());m.set(t[i],(m.get(t[i])||0)+1)}}}
+function bookMarks(){
+  if(ply>=bookPlies||startFEN)return[];const m=bookNext.get(line.slice(0,ply).map(x=>bareSan(x.san)).join(' '));if(!m)return[];
+  const own=line[ply]&&bareSan(line[ply].san),ranked=[...m.keys()].sort((a,b)=>m.get(b)-m.get(a)),pick=ranked.slice(0,BOOK.max);
+  if(own&&m.has(own)&&!pick.includes(own))pick[pick.length-1]=own; // the line's own move is always shown
+  const moves=legal(state);
+  return pick.map(sn=>{const mv=moves.find(x=>bareSan(san(state,x,'Q',apply(state,x,'Q')))===sn);return mv&&{from:mv.from,to:mv.to,c:BOOK.c,auto:1,hint:sn!==own}}).filter(Boolean)}
 // an arrow's outline in board units (file, rank as floats), grown to share g of its length; a knight's goes in an L, long leg first
 function arrowOutline(from,to,g){
   const f0=from%8,r0=from>>3,f1=to%8,r1=to>>3,df=f1-f0,dr=r1-r0,knight=Math.abs(df*dr)===2;
@@ -2166,6 +2185,8 @@ cvs.addEventListener('pointermove',e=>{if(!drawing||e.pointerId!==drawing.id)ret
 const endDraw=e=>{if(!drawing||e.pointerId!==drawing.id)return;const d=drawing;drawing=null;if(e.type==='pointerup'){toggleMark({from:d.from,to:d.to,c:d.c});ui()}draw2D()};
 cvs.addEventListener('pointerup',endDraw);cvs.addEventListener('pointercancel',endDraw);
 $('autoArrows').value=autoArrows;
+$('bookArrows').value=String(bookPlies);
+$('bookArrows').onchange=e=>{bookPlies=+e.target.value;lsSet('chess3d-book',e.target.value);drawMarks()};
 $('gradeShow').value=gradeShow;
 $('gradeShow').onchange=e=>{gradeShow=e.target.value;lsSet('chess3d-grades',gradeShow);ui();if(!busy())settleFx()};
 $('arrowStyle').value=arrowStyle;
