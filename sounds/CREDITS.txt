@@ -1,3 +1,3 @@
 Piece sounds (all CC0 1.0, public domain: no credit required, given anyway)
 - wood-light-*.mp3, wood-heavy-*.mp3 (moves, checkmate): Kenney, "Impact Sounds" (impactWood_light / impactWood_heavy). https://kenney.nl/assets/impact-sounds (see LICENSE-kenney.txt)
-- capture-*.mp3 (captures): IENBA, "Chess Pieces Drop", cut into four hits with their rattle. https://freesound.org/people/IENBA/sounds/755250/
+- capture-*.mp3 (captures): JJTaynos, "Chess Pieces Move (Close)", cut into four single clacks. https://freesound.org/people/JJTaynos/sounds/733927/
