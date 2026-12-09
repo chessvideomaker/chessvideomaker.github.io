@@ -214,7 +214,8 @@ details.more>.crowns{margin:6px 0 10px}
   <div class="row2 shows" role="group" aria-label="The world around the board">
     <button id="worldRoom" aria-pressed="true" title="The table in a dark room, on a plank floor">Room</button>
     <button id="worldDim" aria-pressed="false" title="The board floating on its own in an alternate dimension">Dimension</button>
-    <button id="worldSea" aria-pressed="false" title="The table sunk to the sea floor, under rippling sunlight">Sea</button>
+    <button id="worldSea" aria-pressed="false" title="The board floating underwater, under rippling sunlight">Sea</button>
+    <button id="worldWoods" aria-pressed="false" title="The board floating in sunlit woods (a real 360 photo)">Woods</button>
   </div>
 
   <h2>Record</h2>
@@ -266,7 +267,7 @@ details.more>.crowns{margin:6px 0 10px}
     <p class="hint">Click a piece, then a highlighted square. Drag: turn the view (right-drag off the board too). Scroll or pinch: zoom. Right-drag on the board: arrow (Shift red, Alt blue, both green). Right-click: circle. Arrows stay with their move.</p>
     <p class="hint">Keys: ←/→ step, Space play, Esc stops a take.</p>
   </details>
-  <p class="hint credit">Pieces: <a href="https://polyhaven.com/a/chess_set" target="_blank" rel="noopener">Chess Set</a> by Riley Queen, Poly Haven (CC0). Fish: <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/BarramundiFish" target="_blank" rel="noopener">Barramundi Fish</a> by Microsoft (CC0). Openings: <a href="https://github.com/lichess-org/chess-openings" target="_blank" rel="noopener">Lichess chess-openings</a> (CC0). Grades: <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener">Stockfish.js 19</a> (GPL-3.0). Piece sounds: <a href="https://kenney.nl/assets/impact-sounds" target="_blank" rel="noopener">Kenney Impact Sounds</a>, a <a href="https://freesound.org/people/JJTaynos/sounds/733927/" target="_blank" rel="noopener">Chess Pieces Move (Close)</a> by JJTaynos (both CC0).</p>
+  <p class="hint credit">Pieces: <a href="https://polyhaven.com/a/chess_set" target="_blank" rel="noopener">Chess Set</a> by Riley Queen, Poly Haven (CC0). Fish: <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/BarramundiFish" target="_blank" rel="noopener">Barramundi Fish</a> by Microsoft (CC0). Woods: <a href="https://polyhaven.com/a/je_gray_02" target="_blank" rel="noopener">a 360 photo</a> from Poly Haven (CC0). Openings: <a href="https://github.com/lichess-org/chess-openings" target="_blank" rel="noopener">Lichess chess-openings</a> (CC0). Grades: <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener">Stockfish.js 19</a> (GPL-3.0). Piece sounds: <a href="https://kenney.nl/assets/impact-sounds" target="_blank" rel="noopener">Kenney Impact Sounds</a>, a <a href="https://freesound.org/people/JJTaynos/sounds/733927/" target="_blank" rel="noopener">Chess Pieces Move (Close)</a> by JJTaynos (both CC0).</p>
 </aside>
   <aside id="presetPanel" hidden aria-label="Preset videos">
     <h2>Preset videos</h2>
@@ -289,6 +290,7 @@ import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {SMAAPass} from 'three/addons/postprocessing/SMAAPass.js';
 import {mergeVertices,mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {GroundedSkybox} from 'three/addons/objects/GroundedSkybox.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {FontLoader} from 'three/addons/loaders/FontLoader.js';
 import {TextGeometry} from 'three/addons/geometries/TextGeometry.js';
@@ -905,6 +907,10 @@ try{
   composer=new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene,camera));
   const ao=new GTAOPass(scene,camera,1,1);ao.blendIntensity=.9;
+  // a backdrop (userData.noAO: the photo worlds' dome and ground) is left out of the occlusion pass, as it leaves out points and lines:
+  // the dome's floor keeps a sphere's normals, so it read as steep walls and came out dark
+  const aoHide=ao._overrideVisibility.bind(ao);ao._overrideVisibility=()=>{aoHide();
+    scene.traverse(o=>{if(o.userData.noAO&&o.visible){o.visible=false;ao._visibilityCache.push(o)}})};
   ao.updateGtaoMaterial({radius:.35,distanceExponent:1.5,thickness:1,scale:1});
   // depth of field: the director turns it on for a strong push in; it renders the scene's depth once more, so it costs nothing while off
   bokeh=new BokehPass(scene,camera,{focus:10,aperture:0,maxblur:.005});bokeh.enabled=false;
@@ -976,7 +982,7 @@ function doMove(m,promoT='Q',fromLine=false){
     let pawn=null,newMesh=null;
     if(m.promo){pawn=meshes.get(moving.id);newMesh=meshes.get(state.b[m.to].id);if(pawn&&newMesh){pawn.visible=true;newMesh.visible=false;pawn.userData.anim={from:pawn.position.clone(),to:newMesh.position.clone(),t:0}}else pawn=null}
     landing={capMesh,pawn,newMesh,glide:pawn||meshes.get(moving.id)}};
-  if(mover==='idle'||mover==='hood'&&!figureOn){holdLanding(); // the piece glides over on its own and lands when its glide ends; the figure keeps still (or is hidden)
+  if(mover==='idle'||mover==='fish'&&!fish.visible||mover==='hood'&&!figureOn){holdLanding(); // the piece glides over on its own and lands when its glide ends; the figure keeps still (or is hidden)
     // castling: the rook follows once the king is down, hopping over it (it passes over the king off its arc's peak, so the arc is a third higher than the king)
     const g0=meshes.get(moving.id),kingTop=new THREE.Box3().setFromObject(g0).max.y-g0.position.y;
     for(const g of meshes.values())if(g!==g0&&g.userData.anim)Object.assign(g.userData.anim,{delay:GLIDE/Math.max(pieceSpeed,.05),hop:kingTop/.75+.4})}
@@ -2658,7 +2664,13 @@ const LIGHT0={hemiSky:0xfff4e0,sun:[0xffeed6,2.6],warm:[0xffb070,18]}; // the ro
 const WORLD={room:{fog:[0x000000,32,80],hemiGround:0x2a1c12,rim:[0xbfd4ff,.9]},
   dim:{fog:[0x0d0622,60,260],hemiGround:0x3a1866,rim:[0xc49bff,1.5],floaters:96,nearest:55},
   sea:{fog:[0x0b3f55,6,56],hemiSky:0x5cbcd8,hemiGround:0x041a24,rim:[0x5fc4ee,.8],sun:[0xcdf3ff,.3],warm:[0x2f9fb2,3],
-    floorY:-17,caustic:{light:3.2,tiles:9,px:1024,speed:.55},kelp:22,rocks:16,bubbles:110,snow:900,shafts:7}};
+    floorY:-17,caustic:{light:3.2,tiles:9,px:1024,speed:.55},kelp:22,rocks:16,bubbles:110,snow:900,shafts:7},
+  /* the photo worlds: a real 360 photo (Poly Haven, CC0) projected onto the ground round the board, which also lights the scene.
+     photo.view: the part of the photo behind the board from the starting camera (its across fraction u); sunU/sunEl: where its sun is;
+     height: how high above the ground the photo was taken, in scene units (about 5 cm each: the board is a real board's size);
+     patch: where a sharp stretch of the photo's own ground lies (photo coordinates, scene units), laid under the board over the smeared spot below the camera */
+  woods:{photo:{file:'worlds/woods.jpg',view:.55,sunU:.6,sunEl:20,height:34,patch:[-28.2,-10.3]},fog:[0xb9c9a8,250,900],hemiSky:0xd5e8ff,hemiGround:0x55632f,
+    rim:[0xffe2b0,.6],sun:[0xffefd2,2.6],warm:[0xffd090,0],envK:.9,fish:false}}; // fish:false: a world with no fish in it (the moves glide on their own)
 let world='room';
 const built={}; // world -> its group of scenery, made the first time the world is chosen; hidden, not thrown away, when another is
 const SKY_FRAG=`
@@ -2857,17 +2869,43 @@ function buildSea(){
       const w=Math.sin(t*3+b.ph)*.25*(b.y-floorY)/30;V.set(b.v[0]+w,b.y,b.v[1]+Math.cos(t*2.3+b.ph)*.2);M.compose(V,Q,SV.set(b.s,b.s*.85,b.s));bub.setMatrixAt(k,M)}
     bub.instanceMatrix.needsUpdate=true};
   root.visible=false;scene.add(root);return root}
+/* ---------- photo worlds: the photo on a GroundedSkybox (the lower half laid on a flat ground disc at the floor, the upper half a dome),
+   shown as photographed (no tone mapping on top of the photo's own), and turned into the environment light for the pieces ---------- */
+const pmrem=new THREE.PMREMGenerator(renderer),PHOTO={radius:420,floorY:-16,res:128,nadir:[11,19]}; // nadir: the ground patch is solid to this radius, gone by the next
+const photoTurn=P=>(P.view-.5)*Math.PI*2+H; // turn the photo so its u = view sits straight behind the board (-z) from the start
+function photoSun(P,out=new THREE.Vector3()){const a=(P.sunU-.5)*Math.PI*2-photoTurn(P),e=THREE.MathUtils.degToRad(P.sunEl);
+  return out.set(Math.cos(e)*Math.cos(a),Math.sin(e),Math.cos(e)*Math.sin(a)).multiplyScalar(30)}
+function buildPhoto(C,key){const P=C.photo,root=new THREE.Group();root.visible=false;scene.add(root);
+  new THREE.TextureLoader().loadAsync(P.file).then(tex=>{tex.mapping=THREE.EquirectangularReflectionMapping;tex.colorSpace=THREE.SRGBColorSpace;
+    const sky=new GroundedSkybox(tex,P.height,PHOTO.radius,PHOTO.res);sky.material.toneMapped=false;sky.material.fog=false;
+    sky.position.y=PHOTO.floorY+P.height;sky.rotation.y=photoTurn(P);sky.renderOrder=-10;sky.userData.noAO=true;root.add(sky);
+    // straight below the camera a photo has almost no pixels, so the ground there smears into rays: cover it with the photo's own ground
+    // from P.patch, flattened the way the skybox lays it, its edge fading into the real ground
+    const nadir=new THREE.Mesh(new THREE.CircleGeometry(PHOTO.nadir[1],64).rotateX(-Math.PI/2),new THREE.ShaderMaterial({
+      uniforms:{map:{value:tex},off:{value:new THREE.Vector2(...P.patch)},h:{value:P.height},rot:{value:sky.rotation.y},fade:{value:new THREE.Vector2(...PHOTO.nadir)}},
+      vertexShader:'varying vec2 vXZ;void main(){vec4 w=modelMatrix*vec4(position,1.);vXZ=w.xz;gl_Position=projectionMatrix*viewMatrix*w;}',
+      fragmentShader:`uniform sampler2D map;uniform vec2 off,fade;uniform float h,rot;varying vec2 vXZ;
+        void main(){float c=cos(rot),s=sin(rot);vec2 q=-vec2(vXZ.x*c-vXZ.y*s,vXZ.x*s+vXZ.y*c)+off; // into the photo's own frame, then over to the patch
+          vec2 uv=vec2(fract(atan(q.y,q.x)/6.2831853),.5+atan(-h,length(q))/3.1415927);
+          gl_FragColor=vec4(texture2D(map,uv).rgb,1.-smoothstep(fade.x,fade.y,length(vXZ)));
+          #include <colorspace_fragment>
+        }`,transparent:true,depthWrite:false}));
+    nadir.position.y=PHOTO.floorY+.02;nadir.renderOrder=-9;nadir.userData.noAO=true;root.add(nadir);
+    const env=pmrem.fromEquirectangular(tex).texture;root.userData.env=env;if(world===key)scene.environment=env;
+  }).catch(e=>console.warn('World photo unavailable',P.file,e));
+  return root}
 function updateWorld(dt,t){built[world]?.userData.update?.(dt,t)}
 // a world's scenery: its builder, run once. A builder returns its root group (added to the scene, hidden) and may set
 // root.userData.update(dt,t) for each frame it is shown and root.userData.env (an environment map lighting everything while it is)
-const BUILD={dim:buildDimension,sea:buildSea};
-const WORLD_BTN={room:'worldRoom',dim:'worldDim',sea:'worldSea'};
+const BUILD={dim:buildDimension,sea:buildSea,woods:buildPhoto};
+const WORLD_BTN={room:'worldRoom',dim:'worldDim',sea:'worldSea',woods:'worldWoods'};
 const env0={map:scene.environment,k:scene.environmentIntensity},sunAt0=sun.position.clone();
 function setWorld(k){world=k in WORLD?k:'room';const C={...LIGHT0,...WORLD[world]},float=world!=='room';
-  if(BUILD[world]&&!built[world])built[world]=BUILD[world](C);for(const[w,r]of Object.entries(built))r.visible=w===world;
+  if(BUILD[world]&&!built[world])built[world]=BUILD[world](C,world);for(const[w,r]of Object.entries(built))r.visible=w===world;
   const env=built[world]?.userData.env;scene.environment=env??env0.map;scene.environmentIntensity=C.envK??env0.k;
-  if(C.sunAt)sun.position.copy(C.sunAt);else sun.position.copy(sunAt0); // where the light comes from: the photo's own sun, in the photo worlds
+  if(C.photo)photoSun(C.photo,sun.position);else sun.position.copy(sunAt0); // where the light comes from: the photo's own sun, in the photo worlds
   const fl=scene.getObjectByName('roomFloor');if(fl)fl.visible=world==='room';for(const o of tableParts)o.visible=!float; // in the dimension and the sea the board floats on its own
+  fish.visible=C.fish!==false;if(!fish.visible&&fishJump){fishJump=null;land()} // a leap under way when it leaves lands its move at once
   tableCut[0].constant=float?1e4:-tableY; // no tabletop to grow up through: nothing is cut away under it
   scene.fog.color.setHex(C.fog[0]);scene.fog.near=C.fog[1];scene.fog.far=C.fog[2];
   hemi.color.setHex(C.hemiSky);hemi.groundColor.setHex(C.hemiGround);rim.color.setHex(C.rim[0]);rim.intensity=C.rim[1];
