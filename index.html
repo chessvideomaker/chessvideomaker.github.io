@@ -73,7 +73,11 @@ body.rec .fig[data-frame="1:1"]{height:auto;width:min(100vw,100vh)}
 #caption{position:absolute;left:6%;right:6%;top:7%;z-index:3;text-align:center;font:800 clamp(20px,5.5cqmin,64px)/1.1 "Libre Franklin",sans-serif;color:#fff4e0;text-shadow:0 2px 12px rgba(0,0,0,.8);pointer-events:none}
 .fig{container-type:size}
 #fadeBlack{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:4}
-body.rec{background:#000;cursor:none;overflow:hidden}
+body.rec{background:#000;overflow:hidden}
+/* the way out of a take: the page is hidden then, and the video is drawn from the canvas, so this button never shows in it */
+#stopTake{display:none;position:fixed;top:14px;right:14px;z-index:30;opacity:.6;transition:opacity .2s}
+body.rec #stopTake{display:block}
+#stopTake:hover,#stopTake:focus-visible{opacity:1}
 body.rec header,body.rec aside{display:none}
 body.rec main{display:grid;grid-template-columns:1fr;place-items:center;padding:0;height:100vh}
 body.rec .fig{height:100vh;max-height:none;border-radius:0}
@@ -117,6 +121,7 @@ aside button{min-height:40px;padding:0 10px;font-size:14px}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:14px}
 .row2 button{white-space:nowrap;padding:0 6px;font-size:13px}
 .row2.shows{grid-template-columns:repeat(3,1fr)}
+.row2.shows button{font-size:12px;padding:0 3px}
 #moves{margin-bottom:8px}
 .credit{font-size:11px}
 /* collapsed groups */
@@ -207,10 +212,10 @@ details.more>.crowns{margin:6px 0 10px}
   <details class="more" id="timingBox">
     <summary>Take timing</summary>
     <div class="crowns">
-      <label for="leadIn">Lead-in <select id="leadIn"><option value="1">1 s</option><option value="2" selected>2 s</option><option value="3">3 s</option></select></label>
-      <label for="hold">End hold <select id="hold"><option value="2">2 s</option><option value="3" selected>3 s</option><option value="5">5 s</option></select></label>
+      <label for="leadIn">Lead-in <select id="leadIn" title="How long the take shows the starting position (the camera swings in) before the first move"><option value="1">1 s</option><option value="2" selected>2 s</option><option value="3">3 s</option></select></label>
+      <label for="hold">End hold <select id="hold" title="How long the take stays on the final position before it fades out"><option value="2">2 s</option><option value="3" selected>3 s</option><option value="5">5 s</option></select></label>
       <label for="rhythm">Rhythm <select id="rhythm" title="Dramatic: quiet moves go quickly, the big moments get time. Even: every move the same"><option value="drama">Dramatic</option><option value="even">Even</option></select></label>
-      <label for="loop">Repeat <select id="loop"><option value="1">Loop</option><option value="0">Once</option></select></label>
+      <label for="loop">Repeat <select id="loop" title="Preview only: Loop plays the take again until you stop it. A saved video is always one take"><option value="1">Loop</option><option value="0">Once</option></select></label>
     </div>
   </details>
 
@@ -240,6 +245,7 @@ details.more>.crowns{margin:6px 0 10px}
   <p class="hint credit">Hooded figure: <a href="https://sketchfab.com/3d-models/pbr-shadowkin-mage-rigged-7aab96637055455297d158584b1602cd" target="_blank" rel="noopener">PBR Shadowkin Mage (Rigged)</a> by Ferocious Industries, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Changed: seated and posed, textures compressed, painted black. Pieces: <a href="https://polyhaven.com/a/chess_set" target="_blank" rel="noopener">Chess Set</a> by Riley Queen, Poly Haven (CC0). Openings: <a href="https://github.com/lichess-org/chess-openings" target="_blank" rel="noopener">Lichess chess-openings</a> (CC0). Grades: <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener">Stockfish.js 19</a> (GPL-3.0).</p>
 </aside>
 </main>
+<button id="stopTake">■ Stop</button>
 <script type="module">
 import * as THREE from 'three';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
@@ -1768,6 +1774,7 @@ async function startRec(save=true){ // save=false: a preview, the same take with
   if(save&&!videoType()){$('recMsg').textContent='This browser cannot save video. Use Chrome or Edge.';return}
   if(flat)setFlat(false);
   rec={timer:0,save};document.body.classList.add('rec');sel=-1;targets=[];
+  const stopB=$('stopTake');stopB.textContent=save?'■ Cancel recording':'■ Stop preview';stopB.title=(save?'Stop without saving':'Stop the preview')+' (Esc)';stopB.focus();
   await new Promise(requestAnimationFrame);if(!rec)return; // the clean layout is in place
   if(save)startVideo();else $('recMsg').textContent='Previewing the take. Esc stops.';
   resize();take();
@@ -1825,7 +1832,7 @@ function endVideo(save,why){
   mr.stop();
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&vid)stopRec(false,'Stopped, nothing saved: a video only records while its tab is in front.')});
-$('recBtn').onclick=()=>startRec(true);$('previewBtn').onclick=()=>startRec(false);
+$('recBtn').onclick=()=>startRec(true);$('previewBtn').onclick=()=>startRec(false);$('stopTake').onclick=()=>stopRec();
 addEventListener('keydown',e=>{if(e.key==='Escape'&&rec)stopRec()});
 
 /* ---------- move effects: check (the king shudders, red rings pulse out), checkmate (it shudders, then topples over) ---------- */
