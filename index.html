@@ -2387,9 +2387,9 @@ function marksPGN(list){if(!list?.length)return'';const a=list.filter(x=>x.from!
   return` {${c.length?`[%csl ${c.map(x=>x.c+sqName(x.from)).join(',')}]`:''}${a.length?`[%cal ${a.map(x=>x.c+sqName(x.from)+sqName(x.to)).join(',')}]`:''}}`}
 
 /* ---------- the emblems: two set into the tabletop's far corners, read from the figure's seat. Far left (the figure's left): a Matrix
-   tile with the scene's detailed fish lying across it, streaming digits, and the timeskipchess wordmark. Far right: a navy map tile with a
+   tile with a queen standing on it, her whole body falling digits, and the timeskipchess wordmark. Far right: a navy map tile with a
    chessboard globe in a gold ring, and the chess atlas wordmark. On load and at the start of every take they grow up out of the wood like
-   the arrows: the tile, then the icon surfacing through it, then the letters one by one. Then they live on: code rain, a swimming fish,
+   the arrows: the tile, then the icon surfacing through it, then the letters one by one. Then they live on: code rain, a turning queen,
    a turning globe ---------- */
 const EMBLEM={tile:2.25,slab:.07,wordZ:1.62,textSize:.34,cornerX:6.3,cornerZ:-5.95,
   tileGrow:.45,iconAt:.35,iconRise:.9,wordAt:.8,letterGap:.06,letterGrow:.3,second:.3,rainStep:1/22};
@@ -2434,15 +2434,13 @@ function makeEmblem(spec){
       x+=(gl?.ha??res*.3)*S/res}
     row.position.set(-x/2,0,EMBLEM.wordZ+S/2);root.add(row)});
   return{spec,root,tileHold,iconHold,icon,letters,glow}}
-// left: the Matrix fish
+// left: the Matrix queen
 const tileRain=codeRain(512,14,'ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝ0123456789♞♜♝♛♚',.14,'#2bd65a','#d8ffe4');
-const fishCode=codeRain(512,26,'0123456789',.09,'#25c050','#eafff0'),fishRain=fishCode.tex; // dense falling digits: the fish's whole body streams numbers
-fishRain.wrapS=fishRain.wrapT=THREE.RepeatWrapping;fishRain.center.set(.5,.5);fishRain.rotation=H; // streams run nose to tail
+const queenCode=codeRain(512,22,'0123456789',.09,'#25c050','#eafff0'),queenRain=queenCode.tex; // dense falling digits: the queen's whole body streams numbers
+queenRain.wrapS=queenRain.wrapT=THREE.RepeatWrapping;queenRain.repeat.set(2,1); // the lathe's u runs round her, v up her: the digits fall from crown to foot
 const MX={face:clip(new THREE.MeshPhysicalMaterial({color:0x010603,emissive:0x6dff9a,emissiveMap:tileRain.tex,emissiveIntensity:.5,roughness:.4,clearcoat:.5,clearcoatRoughness:.35})),
   side:clip(new THREE.MeshPhysicalMaterial({color:0x0a2414,emissive:0x0d4a20,emissiveIntensity:.5,roughness:.35,metalness:.6,clearcoat:.6})),
-  skin:clip(new THREE.MeshPhysicalMaterial({color:0x7dffa0,map:fishRain,emissive:0xffffff,emissiveMap:fishRain,emissiveIntensity:1.6,roughness:.35,clearcoat:.6,clearcoatRoughness:.15})),
-  fin:clip(new THREE.MeshPhysicalMaterial({color:0x0a3a1a,emissive:0x3dff78,emissiveMap:fishRain,emissiveIntensity:1.3,transparent:true,opacity:.8,side:THREE.DoubleSide,depthWrite:false,roughness:.3})),
-  eye:clip(new THREE.MeshPhysicalMaterial({color:0x000000,emissive:0xc8ffd8,emissiveIntensity:.35,roughness:.04,clearcoat:1})),
+  skin:clip(new THREE.MeshPhysicalMaterial({color:0x7dffa0,map:queenRain,emissive:0xffffff,emissiveMap:queenRain,emissiveIntensity:1.6,roughness:.35,clearcoat:.6,clearcoatRoughness:.15})),
   line:clip(new THREE.MeshStandardMaterial({color:0x0b2a15,emissive:0xb8ffcc,emissiveIntensity:1.4,roughness:.4})),
   word:clip(new THREE.MeshPhysicalMaterial({color:0x07160c,emissive:0x45ff7e,emissiveIntensity:1.1,roughness:.3,clearcoat:1})),
   wordSide:clip(new THREE.MeshStandardMaterial({color:0x0b2414,emissive:0x0f6a2b,emissiveIntensity:.6,roughness:.45,metalness:.4}))};
@@ -2468,17 +2466,12 @@ const AT={face:clip(new THREE.MeshPhysicalMaterial({color:0x0a1830,map:atlasTex,
   wordSide:clip(new THREE.MeshPhysicalMaterial({color:0xb48a3c,roughness:.3,metalness:1}))};
 const emblems=[
   makeEmblem({x:-EMBLEM.cornerX,text:'timeskipchess',glow:0x3dff78,tileFaceM:MX.face,tileSideM:MX.side,wordFaceM:MX.word,wordSideM:MX.wordSide,
-    icon(hold){ // the scene's own detailed fish, recut in code, on its side across the tile, head low-left and tail high-right as in the icon
-      const tail=fish.userData.tail,ti=fish.children.indexOf(tail);delete fish.userData.tail; // a userData Object3D would be serialised by clone()
-      const f=fish.clone(true);fish.userData.tail=tail;const wag=f.children[ti];
-      f.position.set(0,0,0);f.rotation.set(0,0,0);f.scale.setScalar(1);
-      f.traverse(o=>{if(!o.isMesh)return;const m=o.material;
-        o.material=m.transparent?MX.fin:m.map&&m.clearcoat===1&&m.roughness<.1?MX.eye:m.isMeshPhysicalMaterial&&m.map?MX.skin:MX.line;o.castShadow=true;o.receiveShadow=false});
-      const box=new THREE.Box3().setFromObject(f);f.position.x=-(box.max.x+box.min.x)/2;f.position.y=-(box.max.y+box.min.y)/2;
-      const lay=new THREE.Group();lay.add(f);lay.scale.setScalar(2.55/(box.max.x-box.min.x));lay.rotation.x=-H;hold.add(lay); // flank up
-      const yaw=.72,rest=EMBLEM.slab+.13;
-      return{rest,update(time,up){hold.rotation.y=yaw+(up?Math.sin(time*.9)*.05:0);hold.position.y+=up?Math.sin(time*1.6)*.025:0;
-        wag.rotation.y=Math.sin(time*(up?3.2:9))*(up?.28:.45)}}}, // a lazy wag, quicker while it surfaces
+    icon(hold){ // the classic queen, upright on the tile: her body streams digits, the pearls of her crown glow
+      const Q=new THREE.Group(),size=1.3,add=(g,m)=>{const o=new THREE.Mesh(g,m);o.castShadow=true;Q.add(o);return o};
+      add(lathe('Q'),MX.skin);const pearl=new THREE.SphereGeometry(.034,16,12);
+      for(let i=0;i<9;i++){const a=i/9*Math.PI*2;add(pearl,MX.line).position.set(Math.cos(a)*.255,1.09,Math.sin(a)*.255)}
+      Q.scale.setScalar(size);hold.add(Q);
+      return{rest:EMBLEM.slab+.03,update(time,up){hold.rotation.y=time*.4;hold.position.y+=up?Math.sin(time*1.6)*.025:0}}}, // a slow turn, a gentle hover
     live(e,k){MX.skin.emissiveIntensity=1.6*k;MX.face.emissiveIntensity=.5*k;MX.word.emissiveIntensity=1.1*(k<1?.6+Math.random()*.6:1)},glitchy:true}),
   makeEmblem({x:EMBLEM.cornerX,text:'chess atlas',glow:0xffc070,tileFaceM:AT.face,tileSideM:AT.side,wordFaceM:AT.word,wordSideM:AT.wordSide,
     icon(hold){ // a chessboard globe on its tilted axis inside a gold meridian ring, with a gold equator band
@@ -2500,7 +2493,7 @@ function updateEmblem(dt,time){
   const was=emblemRun.fade;emblemRun.fade=ply?Math.max(0,was-dt/EMBLEM_FADE):Math.min(1,was+dt/EMBLEM_FADE);
   if(emblemRun.fade!==was)emblemOpacity(emblemRun.fade*emblemRun.fade*(3-2*emblemRun.fade));
   for(const e of emblems)e.root.visible=emblemRun.on&&emblemRun.fade>0;if(!emblemRun.on||!emblemRun.fade)return;
-  emblemRun.rain+=dt;if(emblemRun.rain>=EMBLEM.rainStep){emblemRun.rain%=EMBLEM.rainStep;tileRain.draw();fishCode.draw()}
+  emblemRun.rain+=dt;if(emblemRun.rain>=EMBLEM.rainStep){emblemRun.rain%=EMBLEM.rainStep;tileRain.draw();queenCode.draw()}
   emblemRun.t=Math.min(9,emblemRun.t+dt);
   if(emblemRun.glitch>0)emblemRun.glitch-=dt;else if(Math.random()<dt*.12)emblemRun.glitch=.12+Math.random()*.15; // now and then the code flickers
   emblems.forEach((e,n)=>{const t=emblemRun.t-n*EMBLEM.second,k=e.spec.glitchy&&emblemRun.glitch>0?.35+Math.random()*.5:1;
