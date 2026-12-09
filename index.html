@@ -1361,6 +1361,13 @@ const hood={};
   Object.assign(hood,{root,torso,head,arms,HANDL,fadeMats:[ochreM,cowlM,robeM,innerM,voidM,bootM,sleeveM],fade:1,solveArm,lean:0,yaw:0});
   // a warm light from above, as in the reference: picks out the hood and leaves the opening black
   const spot=new THREE.SpotLight(0xffc27a,320,40,.5,.8,2);spot.position.set(-3,14,CZ+5);spot.target.position.set(0,2,CZ-1);spot.castShadow=false;scene.add(spot,spot.target);
+  // a cool light from behind and above: outlines the hood and shoulders against the black room, so the figure reads from the front
+  const back=new THREE.SpotLight(0xa9c4ff,700,30,.3,.6,2);back.position.set(0,12,CZ+6);back.target.position.set(0,6.5,CZ);back.castShadow=false;scene.add(back,back.target);
+  // and a faint cool glow far behind it, so its dark shape stands out against the room (only seen from across the table)
+  {const c=mkCv(256),x=c.getContext('2d'),gd=x.createRadialGradient(128,128,0,128,128,128);gd.addColorStop(0,'rgba(120,135,160,.24)');gd.addColorStop(.55,'rgba(70,80,100,.08)');gd.addColorStop(1,'rgba(0,0,0,0)');
+    x.fillStyle=gd;x.fillRect(0,0,256,256);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;
+    const halo=new THREE.Mesh(new THREE.PlaneGeometry(22,22),new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,fog:false}));
+    halo.position.set(0,6.5,CZ+10);halo.rotation.y=Math.PI;scene.add(halo)}
 
   // ---- the figure itself: "PBR Shadowkin Mage (Rigged)" by Ferocious Industries, CC BY 4.0
   // (sketchfab.com/3d-models/pbr-shadowkin-mage-rigged-7aab96637055455297d158584b1602cd), rigged by the artist.
