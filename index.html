@@ -222,6 +222,7 @@ details.more>.crowns{margin:6px 0 10px}
     <label for="recTitle">Title <input id="recTitle" type="text" placeholder="Shown on screen"></label>
     <label for="frame">Frame <select id="frame"><option value="full">Fill</option><option value="sh">9:16 Shorts</option><option value="wide">16:9</option><option value="sq">1:1</option></select></label>
     <label for="speed">Pace <select id="speed"><option value="1.1">Fast</option><option value="2" selected>Normal</option><option value="3.2">Slow</option></select></label>
+    <label for="vidSize">Size <select id="vidSize" title="Discord: the saved video is shrunk to fit Discord's free 10 MB upload limit. Full: the full-quality recording"><option value="discord">Discord (under 10 MB)</option><option value="full">Full quality</option></select></label>
     <div class="row2 recRow">
       <button id="recBtn" title="Record now: the take fades up from black, plays the line from move 1 and is saved as a video file. Esc cancels.">● Record now</button>
       <button id="recArm" aria-pressed="false" title="Record on Play: the next press of Play (or Space) starts the take from the position on the board. Press again to call it off.">● On Play</button>
@@ -2023,19 +2024,38 @@ function videoFrame(){
 function wrapText(ctx,text,max){const out=[];let cur='';
   for(const word of text.split(/\s+/)){const t=cur?cur+' '+word:word;if(cur&&ctx.measureText(t).width>max){out.push(cur);cur=word}else cur=t}
   if(cur)out.push(cur);return out}
+/* Discord size: the take is recorded at full quality, then, knowing its exact length, re-encoded in the browser (Mediabunny, MPL-2.0,
+   on WebCodecs) at the bitrate that fits the budget: H.264 at 30 fps, AAC sound, fast-start MP4 so it previews at once. An encoder
+   can overshoot a little, so a file still over the limit is encoded once more, smaller by the overshoot */
+const DISCORD={bytes:9.5e6,limit:10*1024*1024,audio:96e3,fps:30,minVideo:250e3,mux:.97,lib:'https://cdn.jsdelivr.net/npm/mediabunny@1.66.5/+esm'};
+const mb=n=>(n/1048576).toFixed(1)+' MB';
+async function shrinkVideo(blob){const M=await import(DISCORD.lib);
+  const len=await new M.Input({source:new M.BlobSource(blob),formats:M.ALL_FORMATS}).computeDuration();if(!(len>0))throw new Error('no duration');
+  let video=Math.max(DISCORD.minVideo,Math.floor(DISCORD.bytes*8*DISCORD.mux/len-DISCORD.audio)),out=null;
+  for(let pass=0;pass<2;pass++){
+    const input=new M.Input({source:new M.BlobSource(blob),formats:M.ALL_FORMATS}),output=new M.Output({format:new M.Mp4OutputFormat({fastStart:'in-memory'}),target:new M.BufferTarget()});
+    const conv=await M.Conversion.init({input,output,video:{codec:'avc',bitrate:video,frameRate:DISCORD.fps,forceTranscode:true},audio:{codec:'aac',bitrate:DISCORD.audio,forceTranscode:true},showWarnings:false});
+    if(!conv.isValid)throw new Error('cannot convert: '+conv.discardedTracks.map(d=>d.reason).join());
+    conv.onProgress=k=>{$('recMsg').textContent=`Shrinking the video for Discord… ${Math.round(k*100)}%`};
+    await conv.execute();out=new Blob([output.target.buffer],{type:'video/mp4'});
+    if(out.size<=DISCORD.limit)return out;video=Math.max(DISCORD.minVideo,Math.floor(video*DISCORD.bytes/out.size*.95))}
+  return out}
 function endVideo(save,why){
   const{mr,chunks,type}=vid;vid=null;
   mr.onstop=()=>{
     if(!save){$('recMsg').textContent=why||'Cancelled. Nothing was saved.';return}
     const ext=type.startsWith('video/mp4')?'mp4':'webm',name=(($('recTitle').value.trim()||openingNow()?.name||'chessvideomaker')
       .normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'chessvideomaker')+'.'+ext;
-    const url=URL.createObjectURL(new Blob(chunks,{type:type.split(';')[0]}));
-    Object.assign(document.createElement('a'),{href:url,download:name}).click();setTimeout(()=>URL.revokeObjectURL(url),60000);
-    $('recMsg').textContent=`Saved ${name} to your downloads.`};
+    const raw=new Blob(chunks,{type:type.split(';')[0]}),give=(b,n,msg)=>{const url=URL.createObjectURL(b);
+      Object.assign(document.createElement('a'),{href:url,download:n}).click();setTimeout(()=>URL.revokeObjectURL(url),60000);$('recMsg').textContent=msg};
+    if($('vidSize').value!=='discord'||raw.size<=DISCORD.bytes){give(raw,name,`Saved ${name} (${mb(raw.size)}) to your downloads.`);return}
+    shrinkVideo(raw).then(small=>give(small,name.replace(/\.\w+$/,'.mp4'),`Saved ${name.replace(/\.\w+$/,'.mp4')} (${mb(small.size)}, fits Discord) to your downloads.`))
+      .catch(e=>{console.warn('Could not shrink the video',e);give(raw,name,`Saved ${name} at full size (${mb(raw.size)}): this browser could not shrink it for Discord.`)})};
   mr.stop();
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&vid)stopRec(false,'Stopped, nothing saved: a video only records while its tab is in front.')});
 $('recBtn').onclick=()=>startRec(true);
+{const v=lsGet('chess3d-vidsize');if(v==='full'||v==='discord')$('vidSize').value=v;$('vidSize').onchange=e=>lsSet('chess3d-vidsize',e.target.value)}
 // Record on Play: armed, the next Play (button or Space) starts a saved take from the position on the board instead of just playing
 let recArmed=false;
 function armRec(on){recArmed=on;$('recArm').setAttribute('aria-pressed',String(on));
@@ -2639,7 +2659,8 @@ const WORLD={room:{fog:[0x000000,32,80],hemiGround:0x2a1c12,rim:[0xbfd4ff,.9]},
   dim:{fog:[0x0d0622,60,260],hemiGround:0x3a1866,rim:[0xc49bff,1.5],floaters:96,nearest:55},
   sea:{fog:[0x0b3f55,6,56],hemiSky:0x5cbcd8,hemiGround:0x041a24,rim:[0x5fc4ee,.8],sun:[0xcdf3ff,.3],warm:[0x2f9fb2,3],
     floorY:-17,caustic:{light:3.2,tiles:9,px:1024,speed:.55},kelp:22,rocks:16,bubbles:110,snow:900,shafts:7}};
-let world='room',dim=null,sea=null;
+let world='room';
+const built={}; // world -> its group of scenery, made the first time the world is chosen; hidden, not thrown away, when another is
 const SKY_FRAG=`
 uniform float uT;varying vec3 vW;
 float h31(vec3 p){p=fract(p*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
@@ -2836,11 +2857,16 @@ function buildSea(){
       const w=Math.sin(t*3+b.ph)*.25*(b.y-floorY)/30;V.set(b.v[0]+w,b.y,b.v[1]+Math.cos(t*2.3+b.ph)*.2);M.compose(V,Q,SV.set(b.s,b.s*.85,b.s));bub.setMatrixAt(k,M)}
     bub.instanceMatrix.needsUpdate=true};
   root.visible=false;scene.add(root);return root}
-function updateSea(dt,t){if(sea?.visible)sea.userData.update(dt,t)}
+function updateWorld(dt,t){built[world]?.userData.update?.(dt,t)}
+// a world's scenery: its builder, run once. A builder returns its root group (added to the scene, hidden) and may set
+// root.userData.update(dt,t) for each frame it is shown and root.userData.env (an environment map lighting everything while it is)
+const BUILD={dim:buildDimension,sea:buildSea};
 const WORLD_BTN={room:'worldRoom',dim:'worldDim',sea:'worldSea'};
-function setWorld(k){world=k in WORLD?k:'room';const C={...LIGHT0,...WORLD[world]},isDim=world==='dim',isSea=world==='sea',float=world!=='room';
-  if(isDim&&!dim)dim=buildDimension();if(dim)dim.visible=isDim;
-  if(isSea&&!sea)sea=buildSea();if(sea)sea.visible=isSea;
+const env0={map:scene.environment,k:scene.environmentIntensity},sunAt0=sun.position.clone();
+function setWorld(k){world=k in WORLD?k:'room';const C={...LIGHT0,...WORLD[world]},float=world!=='room';
+  if(BUILD[world]&&!built[world])built[world]=BUILD[world](C);for(const[w,r]of Object.entries(built))r.visible=w===world;
+  const env=built[world]?.userData.env;scene.environment=env??env0.map;scene.environmentIntensity=C.envK??env0.k;
+  if(C.sunAt)sun.position.copy(C.sunAt);else sun.position.copy(sunAt0); // where the light comes from: the photo's own sun, in the photo worlds
   const fl=scene.getObjectByName('roomFloor');if(fl)fl.visible=world==='room';for(const o of tableParts)o.visible=!float; // in the dimension and the sea the board floats on its own
   tableCut[0].constant=float?1e4:-tableY; // no tabletop to grow up through: nothing is cut away under it
   scene.fog.color.setHex(C.fog[0]);scene.fog.near=C.fog[1];scene.fog.far=C.fog[2];
@@ -2975,7 +3001,7 @@ renderer.setAnimationLoop(()=>{
     if(a.t>=1){g.userData.anim=null;if(!reduce)cue(landing?.glide===g&&landing.capMesh?'knock':'clack')}} // (with reduced motion doMove plays it) // it is set down
   if(landing?.glide&&!landing.glide.userData.anim)land(); // a piece moving on its own lands as its glide ends
   updateCam(dt);
-  updateFish(dt,timer.getElapsed());updateWobble(timer.getElapsed());updateSea(dt,timer.getElapsed());updateHood(dt,timer.getElapsed());updateFx(dt);updateEyes(dt);updateArrows(dt);updateEmblem(dt,timer.getElapsed());updatePlaque(dt);updateSheet(dt);updateEvalBar(dt);updateSubtitle(dt);
+  updateFish(dt,timer.getElapsed());updateWobble(timer.getElapsed());updateWorld(dt,timer.getElapsed());updateHood(dt,timer.getElapsed());updateFx(dt);updateEyes(dt);updateArrows(dt);updateEmblem(dt,timer.getElapsed());updatePlaque(dt);updateSheet(dt);updateEvalBar(dt);updateSubtitle(dt);
   if(flat){}else if(composer&&hd)composer.render();else{renderer.render(scene,camera);renderer.autoClear=false;renderer.render(overlay,camera);renderer.autoClear=true}
   if(vid)videoFrame();
 });
