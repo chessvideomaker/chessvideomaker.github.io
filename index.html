@@ -215,8 +215,9 @@ details.more>.crowns{margin:6px 0 10px}
     <button id="worldRoom" aria-pressed="true" title="The table in a dark room, on a plank floor">Room</button>
     <button id="worldDim" aria-pressed="false" title="The board floating on its own in an alternate dimension">Dimension</button>
     <button id="worldSea" aria-pressed="false" title="The board floating underwater, under rippling sunlight">Sea</button>
-    <button id="worldWoods" aria-pressed="false" title="The board floating in sunlit woods (a real 360 photo)">Woods</button>
+    <button id="worldWoods" aria-pressed="false" title="The table in sunlit woods (a real 360 photo)">Woods</button>
     <button id="worldPlains" aria-pressed="false" title="The board floating over an open meadow under a summer sky (a real 360 photo)">Plains</button>
+    <button id="worldCity" aria-pressed="false" title="The table in a plaza between glass towers on an overcast day (a real 360 photo)">City</button>
   </div>
 
   <h2>Record</h2>
@@ -268,7 +269,7 @@ details.more>.crowns{margin:6px 0 10px}
     <p class="hint">Click a piece, then a highlighted square. Drag: turn the view (right-drag off the board too). Scroll or pinch: zoom. Right-drag on the board: arrow (Shift red, Alt blue, both green). Right-click: circle. Arrows stay with their move.</p>
     <p class="hint">Keys: ←/→ step, Space play, Esc stops a take.</p>
   </details>
-  <p class="hint credit">Pieces: <a href="https://polyhaven.com/a/chess_set" target="_blank" rel="noopener">Chess Set</a> by Riley Queen, Poly Haven (CC0). Fish: <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/BarramundiFish" target="_blank" rel="noopener">Barramundi Fish</a> by Microsoft (CC0). Woods and plains: 360 photos (<a href="https://polyhaven.com/a/je_gray_02" target="_blank" rel="noopener">woods</a>, <a href="https://polyhaven.com/a/horn-koppe_spring" target="_blank" rel="noopener">plains</a>) from Poly Haven (CC0). Openings: <a href="https://github.com/lichess-org/chess-openings" target="_blank" rel="noopener">Lichess chess-openings</a> (CC0). Grades: <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener">Stockfish.js 19</a> (GPL-3.0). Piece sounds: <a href="https://kenney.nl/assets/impact-sounds" target="_blank" rel="noopener">Kenney Impact Sounds</a>, a <a href="https://freesound.org/people/JJTaynos/sounds/733927/" target="_blank" rel="noopener">Chess Pieces Move (Close)</a> by JJTaynos (both CC0).</p>
+  <p class="hint credit">Pieces: <a href="https://polyhaven.com/a/chess_set" target="_blank" rel="noopener">Chess Set</a> by Riley Queen, Poly Haven (CC0). Fish: <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/BarramundiFish" target="_blank" rel="noopener">Barramundi Fish</a> by Microsoft (CC0). Worlds: 360 photos (<a href="https://polyhaven.com/a/je_gray_02" target="_blank" rel="noopener">woods</a>, <a href="https://polyhaven.com/a/horn-koppe_spring" target="_blank" rel="noopener">plains</a>, <a href="https://polyhaven.com/a/canary_wharf" target="_blank" rel="noopener">city</a>) from Poly Haven (CC0). Openings: <a href="https://github.com/lichess-org/chess-openings" target="_blank" rel="noopener">Lichess chess-openings</a> (CC0). Grades: <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener">Stockfish.js 19</a> (GPL-3.0). Piece sounds: <a href="https://kenney.nl/assets/impact-sounds" target="_blank" rel="noopener">Kenney Impact Sounds</a>, a <a href="https://freesound.org/people/JJTaynos/sounds/733927/" target="_blank" rel="noopener">Chess Pieces Move (Close)</a> by JJTaynos (both CC0).</p>
 </aside>
   <aside id="presetPanel" hidden aria-label="Preset videos">
     <h2>Preset videos</h2>
@@ -1287,7 +1288,7 @@ function sideSlap(J,T,R){ // returns the turn toward the slap pose (0 = swimming
   if(v<back){const e=fsm(v/back),a=turn(SLAP.whip+(SLAP.wind-SLAP.whip)*e);fish.position.set(J.x,SLAP.y,THREE.MathUtils.lerp(clearZ(a),stageZ,e));return 1}
   const e=fsm((v-back)/(1-back));turn(SLAP.wind);aroundBoard(_st,R,e,fish.position);return 1-e}
 function updateFish(dt,t){
-  const swim=world!=='room',R=swim?swimPose(t):FISH.rest,qBase=swim?swimQ:FISH.qRest;let f=0,squash=0,wag=swim?Math.sin(t*6)*.28:Math.sin(t*2.1)*.12;
+  const swim=floating,R=swim?swimPose(t):FISH.rest,qBase=swim?swimQ:FISH.qRest;let f=0,squash=0,wag=swim?Math.sin(t*6)*.28:Math.sin(t*2.1)*.12;
   // every so often, lying on the floor, it gives a little flop
   const fp=(t%7)/7,flop=!swim&&fp>.86?Math.sin((fp-.86)/.14*Math.PI*3):0;
   fish.position.copy(R);fish.position.y+=Math.max(0,flop)*.35;wag+=flop*.5;
@@ -2662,19 +2663,21 @@ onOffButton('soundBtn','chess3d-sound',v=>{SND.on=v;if(sndOut)sndOut.gain.value=
    every distance (they move against the sky as the camera moves). There the board floats on its own: no table, no floor. Built the
    first time it is chosen. */
 const LIGHT0={hemiSky:0xfff4e0,sun:[0xffeed6,2.6],warm:[0xffb070,18]}; // the room's own light; a world changes only what it names
-const WORLD={room:{fog:[0x000000,32,80],hemiGround:0x2a1c12,rim:[0xbfd4ff,.9]},
+const WORLD={room:{table:true,fog:[0x000000,32,80],hemiGround:0x2a1c12,rim:[0xbfd4ff,.9]},
   dim:{fog:[0x0d0622,60,260],hemiGround:0x3a1866,rim:[0xc49bff,1.5],floaters:96,nearest:55},
   sea:{fog:[0x0b3f55,6,56],hemiSky:0x5cbcd8,hemiGround:0x041a24,rim:[0x5fc4ee,.8],sun:[0xcdf3ff,.3],warm:[0x2f9fb2,3],
     floorY:-17,caustic:{light:3.2,tiles:9,px:1024,speed:.55},kelp:22,rocks:16,bubbles:110,snow:900,shafts:7},
   /* the photo worlds: a real 360 photo (Poly Haven, CC0) projected onto the ground round the board, which also lights the scene.
      photo.view: the part of the photo behind the board from the starting camera (its across fraction u); sunU/sunEl: where its sun is;
      height: how high above the ground the photo was taken, in scene units (about 5 cm each: the board is a real board's size);
-     patch: where a sharp stretch of the photo's own ground lies (photo coordinates, scene units), laid under the board over the smeared spot below the camera */
+     shadow: how dark the table's shadow is on the ground (soft under cloud); patch (only where the photo's own nadir is smudged): where a sharp stretch of the photo's own ground lies (photo coordinates, scene units), laid under the board over the smeared spot below the camera */
   woods:{photo:{file:'worlds/woods.jpg',view:.55,sunU:.6,sunEl:20,height:34,patch:[-28.2,-10.3]},fog:[0xb9c9a8,250,900],hemiSky:0xd5e8ff,hemiGround:0x55632f,
-    rim:[0xffe2b0,.6],sun:[0xffefd2,2.6],warm:[0xffd090,0],envK:.9,fish:false},
+    rim:[0xffe2b0,.6],sun:[0xffefd2,2.6],warm:[0xffd090,0],envK:.9,fish:false,table:true},
   plains:{photo:{file:'worlds/plains.jpg',view:.28,sunU:.6,sunEl:61,height:34,patch:[23,19.3]},fog:[0xc4d6ea,300,1000],hemiSky:0xdcebff,hemiGround:0x6b6a3a,
-    rim:[0xfff0d8,.5],sun:[0xfff6e6,3],warm:[0xffd090,0],envK:1,fish:false}}; // fish:false: a world with no fish in it (the moves glide on their own)
-let world='room';
+    rim:[0xfff0d8,.5],sun:[0xfff6e6,3],warm:[0xffd090,0],envK:1,fish:false},
+  city:{photo:{file:'worlds/city.jpg',view:.42,sunU:.94,sunEl:38,height:34,patch:[0,0],shadow:.3},fog:[0xb8c2cc,300,1000],hemiSky:0xdfe6ee,hemiGround:0x6e6a66, // overcast: a soft sun, more sky
+    rim:[0xe8eef5,.5],sun:[0xf2f4f7,1.2],warm:[0xffd090,0],envK:1.1,fish:false,table:true}}; // table:true: the board sits on the table, standing on the ground // fish:false: a world with no fish in it (the moves glide on their own)
+let world='room',floating=false; // floating: no table, the board floats on its own (set by setWorld)
 const built={}; // world -> its group of scenery, made the first time the world is chosen; hidden, not thrown away, when another is
 const SKY_FRAG=`
 uniform float uT;varying vec3 vW;
@@ -2874,7 +2877,7 @@ function buildSea(){
   root.visible=false;scene.add(root);return root}
 /* ---------- photo worlds: the photo on a GroundedSkybox (the lower half laid on a flat ground disc at the floor, the upper half a dome),
    shown as photographed (no tone mapping on top of the photo's own), and turned into the environment light for the pieces ---------- */
-const pmrem=new THREE.PMREMGenerator(renderer),PHOTO={radius:420,floorY:-16,res:128,nadir:[11,19]}; // nadir: the ground patch is solid to this radius, gone by the next
+const pmrem=new THREE.PMREMGenerator(renderer),PHOTO={radius:420,floorY,res:128,nadir:[11,19]}; // the photo's ground is the room's floor: the table stands on it // nadir: the ground patch is solid to this radius, gone by the next
 const photoTurn=P=>(P.view-.5)*Math.PI*2+H; // turn the photo so its u = view sits straight behind the board (-z) from the start
 function photoSun(P,out=new THREE.Vector3()){const a=(P.sunU-.5)*Math.PI*2-photoTurn(P),e=THREE.MathUtils.degToRad(P.sunEl);
   return out.set(Math.cos(e)*Math.cos(a),Math.sin(e),Math.cos(e)*Math.sin(a)).multiplyScalar(30)}
@@ -2882,32 +2885,37 @@ function buildPhoto(C,key){const P=C.photo,root=new THREE.Group();root.visible=f
   new THREE.TextureLoader().loadAsync(P.file).then(tex=>{tex.mapping=THREE.EquirectangularReflectionMapping;tex.colorSpace=THREE.SRGBColorSpace;
     const sky=new GroundedSkybox(tex,P.height,PHOTO.radius,PHOTO.res);sky.material.toneMapped=false;sky.material.fog=false;
     sky.position.y=PHOTO.floorY+P.height;sky.rotation.y=photoTurn(P);sky.renderOrder=-10;sky.userData.noAO=true;root.add(sky);
-    // straight below the camera a photo has almost no pixels, so the ground there smears into rays: cover it with the photo's own ground
-    // from P.patch, flattened the way the skybox lays it, its edge fading into the real ground
+    // straight below the camera the photo's across-coordinate spins round within a few pixels, so the GPU picks its blurriest copy of the
+    // photo and the ground smears into rays: redraw the ground there choosing the detail from the ground's real (radial) pixel density.
+    // P.patch shifts where that ground comes from: [0,0] is the photo's own nadir; elsewhere, a clean stretch over a smudge or the photographer's shadow
     const nadir=new THREE.Mesh(new THREE.CircleGeometry(PHOTO.nadir[1],64).rotateX(-Math.PI/2),new THREE.ShaderMaterial({
-      uniforms:{map:{value:tex},off:{value:new THREE.Vector2(...P.patch)},h:{value:P.height},rot:{value:sky.rotation.y},fade:{value:new THREE.Vector2(...PHOTO.nadir)}},
+      uniforms:{map:{value:tex},texH:{value:tex.image.height},off:{value:new THREE.Vector2(...(P.patch||[0,0]))},h:{value:P.height},rot:{value:sky.rotation.y},fade:{value:new THREE.Vector2(...PHOTO.nadir)}},
       vertexShader:'varying vec2 vXZ;void main(){vec4 w=modelMatrix*vec4(position,1.);vXZ=w.xz;gl_Position=projectionMatrix*viewMatrix*w;}',
-      fragmentShader:`uniform sampler2D map;uniform vec2 off,fade;uniform float h,rot;varying vec2 vXZ;
+      fragmentShader:`uniform sampler2D map;uniform vec2 off,fade;uniform float h,rot,texH;varying vec2 vXZ;
         void main(){float c=cos(rot),s=sin(rot);vec2 q=-vec2(vXZ.x*c-vXZ.y*s,vXZ.x*s+vXZ.y*c)+off; // into the photo's own frame, then over to the patch
-          vec2 uv=vec2(fract(atan(q.y,q.x)/6.2831853),.5+atan(-h,length(q))/3.1415927);
-          gl_FragColor=vec4(texture2D(map,uv).rgb,1.-smoothstep(fade.x,fade.y,length(vXZ)));
+          float r=length(q);vec2 uv=vec2(fract(atan(q.y,q.x)/6.2831853),.5+atan(-h,r)/3.1415927);
+          float lod=log2(max(length(fwidth(vXZ))*texH*h/((h*h+r*r)*3.1415927),1.)); // texels crossed per screen pixel, along the radius
+          gl_FragColor=vec4(textureLod(map,uv,lod).rgb,1.-smoothstep(fade.x,fade.y,length(vXZ)));
           #include <colorspace_fragment>
         }`,transparent:true,depthWrite:false}));
-    nadir.position.y=PHOTO.floorY+.02;nadir.renderOrder=-9;nadir.userData.noAO=true;root.add(nadir);
+    // the table's and board's sun shadows fall on the photo's ground (only shadow is drawn); it stays in the AO pass for contact shading
+    const catcher=new THREE.Mesh(new THREE.PlaneGeometry(80,80).rotateX(-Math.PI/2),new THREE.ShadowMaterial({opacity:P.shadow??.5,depthWrite:false}));
+    catcher.position.y=PHOTO.floorY+.03;catcher.receiveShadow=true;catcher.renderOrder=-8;catcher.visible=!!C.table;root.add(catcher);
+    nadir.position.y=PHOTO.floorY+.02;nadir.renderOrder=-9;nadir.userData.noAO=true;nadir.visible=!!P.patch;root.add(nadir); // a photo with a clean nadir needs none
     const env=pmrem.fromEquirectangular(tex).texture;root.userData.env=env;if(world===key)scene.environment=env;
   }).catch(e=>console.warn('World photo unavailable',P.file,e));
   return root}
 function updateWorld(dt,t){built[world]?.userData.update?.(dt,t)}
 // a world's scenery: its builder, run once. A builder returns its root group (added to the scene, hidden) and may set
 // root.userData.update(dt,t) for each frame it is shown and root.userData.env (an environment map lighting everything while it is)
-const BUILD={dim:buildDimension,sea:buildSea,woods:buildPhoto,plains:buildPhoto};
-const WORLD_BTN={room:'worldRoom',dim:'worldDim',sea:'worldSea',woods:'worldWoods',plains:'worldPlains'};
+const BUILD={dim:buildDimension,sea:buildSea,woods:buildPhoto,plains:buildPhoto,city:buildPhoto};
+const WORLD_BTN={room:'worldRoom',dim:'worldDim',sea:'worldSea',woods:'worldWoods',plains:'worldPlains',city:'worldCity'};
 const env0={map:scene.environment,k:scene.environmentIntensity},sunAt0=sun.position.clone();
-function setWorld(k){world=k in WORLD?k:'room';const C={...LIGHT0,...WORLD[world]},float=world!=='room';
+function setWorld(k){world=k in WORLD?k:'room';const C={...LIGHT0,...WORLD[world]},float=floating=!C.table;
   if(BUILD[world]&&!built[world])built[world]=BUILD[world](C,world);for(const[w,r]of Object.entries(built))r.visible=w===world;
   const env=built[world]?.userData.env;scene.environment=env??env0.map;scene.environmentIntensity=C.envK??env0.k;
   if(C.photo)photoSun(C.photo,sun.position);else sun.position.copy(sunAt0); // where the light comes from: the photo's own sun, in the photo worlds
-  const fl=scene.getObjectByName('roomFloor');if(fl)fl.visible=world==='room';for(const o of tableParts)o.visible=!float; // in the dimension and the sea the board floats on its own
+  const fl=scene.getObjectByName('roomFloor');if(fl)fl.visible=world==='room';for(const o of tableParts)o.visible=!float; // without a table (the dimension, the sea, the plains) the board floats on its own
   fish.visible=C.fish!==false;if(!fish.visible&&fishJump){fishJump=null;land()} // a leap under way when it leaves lands its move at once
   tableCut[0].constant=float?1e4:-tableY; // no tabletop to grow up through: nothing is cut away under it
   scene.fog.color.setHex(C.fog[0]);scene.fog.near=C.fog[1];scene.fog.far=C.fog[2];
@@ -2918,7 +2926,7 @@ function setWorld(k){world=k in WORLD?k:'room';const C={...LIGHT0,...WORLD[world
 // rhythm. Only their height and tilt: their side, and their turn for Flip, stay with flipTable
 const WOBBLE={lift:.22,tilt:.045,speed:.7},wobblers=[];
 function updateWobble(t){if(!wobblers.length)for(const o of table.children)if(!tableParts.includes(o))wobblers.push({o,y:o.position.y,ph:wobblers.length*1.9});
-  const on=world!=='room';for(const w of wobblers){const s=t*WOBBLE.speed+w.ph;
+  const on=floating;for(const w of wobblers){const s=t*WOBBLE.speed+w.ph;
     w.o.position.y=w.y+(on?Math.sin(s)*WOBBLE.lift:0);w.o.rotation.x=on?Math.sin(s*1.3+1)*WOBBLE.tilt:0;w.o.rotation.z=on?Math.sin(s*.9+2)*WOBBLE.tilt:0}}
 for(const[w,id]of Object.entries(WORLD_BTN))$(id).onclick=()=>setWorld(w);
 setWorld(lsGet('chess3d-world')||'room');
