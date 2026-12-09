@@ -265,7 +265,7 @@ details.more>.crowns{margin:6px 0 10px}
     <p class="hint">Click a piece, then a highlighted square. Drag: turn the view (right-drag off the board too). Scroll or pinch: zoom. Right-drag on the board: arrow (Shift red, Alt blue, both green). Right-click: circle. Arrows stay with their move.</p>
     <p class="hint">Keys: ←/→ step, Space play, Esc stops a take.</p>
   </details>
-  <p class="hint credit">Pieces: <a href="https://polyhaven.com/a/chess_set" target="_blank" rel="noopener">Chess Set</a> by Riley Queen, Poly Haven (CC0). Openings: <a href="https://github.com/lichess-org/chess-openings" target="_blank" rel="noopener">Lichess chess-openings</a> (CC0). Grades: <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener">Stockfish.js 19</a> (GPL-3.0). Piece sounds: <a href="https://kenney.nl/assets/impact-sounds" target="_blank" rel="noopener">Kenney Impact Sounds</a>, a <a href="https://freesound.org/people/JJTaynos/sounds/733927/" target="_blank" rel="noopener">Chess Pieces Move (Close)</a> by JJTaynos (both CC0).</p>
+  <p class="hint credit">Pieces: <a href="https://polyhaven.com/a/chess_set" target="_blank" rel="noopener">Chess Set</a> by Riley Queen, Poly Haven (CC0). Fish: <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/BarramundiFish" target="_blank" rel="noopener">Barramundi Fish</a> by Microsoft (CC0). Openings: <a href="https://github.com/lichess-org/chess-openings" target="_blank" rel="noopener">Lichess chess-openings</a> (CC0). Grades: <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener">Stockfish.js 19</a> (GPL-3.0). Piece sounds: <a href="https://kenney.nl/assets/impact-sounds" target="_blank" rel="noopener">Kenney Impact Sounds</a>, a <a href="https://freesound.org/people/JJTaynos/sounds/733927/" target="_blank" rel="noopener">Chess Pieces Move (Close)</a> by JJTaynos (both CC0).</p>
 </aside>
   <aside id="presetPanel" hidden aria-label="Preset videos">
     <h2>Preset videos</h2>
@@ -1151,6 +1151,19 @@ const FISH={rest:new THREE.Vector3(6.4,floorY+.38,TD/2+5),
   qSlap:new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0,0,1),new THREE.Vector3(0,1,0),new THREE.Vector3(-1,0,0))),
   IMPACT:.62,END:1.5,box:new THREE.Box3().setFromObject(fish)}; // box: its own size, fins and tail included (measured before it is ever moved)
 let fishJump=null;
+// the real fish: a photo-textured barramundi (Microsoft, CC0, from the Khronos glTF samples; textures shrunk to JPEG) fitted into the
+// drawn fish's own box, nose to tail, so every path above still clears the board. The drawn fish stays until it loads, and if it fails.
+// Its tail does not swing on a pivot: the shader bends the body toward the tail by the same wag, more the further back
+const REALFISH={file:'models/barramundi.glb',bend:.32,turn:-H} /* turn: its nose to local -x, as the drawn fish (measured: the tall thin tail fin was at -x with +H) */,fishBend={value:0};
+new GLTFLoader().loadAsync(REALFISH.file).then(gl=>{let src=null;gl.scene.updateMatrixWorld(true);gl.scene.traverse(o=>{if(o.isMesh&&!src)src=o});if(!src)return;
+  const g=src.geometry.clone().applyMatrix4(src.matrixWorld).rotateY(REALFISH.turn);g.computeBoundingBox();const b=g.boundingBox,F=FISH.box;
+  const k=(F.max.x-F.min.x)/(b.max.x-b.min.x);g.translate(-b.min.x,-(b.min.y+b.max.y)/2,-(b.min.z+b.max.z)/2).scale(k,k,k).translate(F.min.x,(F.min.y+F.max.y)/2,0);
+  const m=new THREE.Mesh(g,src.material);m.castShadow=true;m.frustumCulled=false;
+  const L={value:F.max.x-F.min.x},X0={value:F.min.x};
+  m.material.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uBend:fishBend,uLen:L,uNose:X0});
+    sh.vertexShader='uniform float uBend,uLen,uNose;\n'+sh.vertexShader.replace('#include <begin_vertex>',
+      `#include <begin_vertex>\nfloat fs=clamp((transformed.x-uNose)/uLen,0.,1.);transformed.z+=uBend*fs*fs*uLen*${REALFISH.bend};`)};
+  for(const c of fish.children)c.visible=false;fish.add(m);}).catch(e=>console.warn('Real fish unavailable, keeping the drawn one',e));
 // in the dimension it swims instead: once around the board per loop, rising and diving SWIM.dives times on the way (up, down and all
 // the way round; it always moves on around, so the path never crosses itself), far enough out to clear the board and its cards
 const SWIM={r:15,period:46,dives:3,tilt:.85,swell:.12},swimP=new THREE.Vector3(),swimN=new THREE.Vector3(),swimQ=new THREE.Quaternion(),swimM=new THREE.Matrix4();
@@ -1282,7 +1295,7 @@ function updateFish(dt,t){
     if(T>=FISH.END){fishJump=null;land()}}
   fish.quaternion.slerpQuaternions(qBase,swim?slapQ:FISH.qSlap,f);
   fish.scale.set(1+squash*.6,1-squash,1+squash*.6); // squash across the body when it lands
-  fish.userData.tail.rotation.y=wag;
+  fish.userData.tail.rotation.y=wag;fishBend.value=wag;
   shake=Math.max(0,shake-dt*5);
   // the whole table jolts on impact, resting pieces with it
   // resting pieces move by the jolt's change, so a piece's own height (a toppled king lying on its side) is kept
