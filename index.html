@@ -1606,6 +1606,26 @@ const TRAPS=[
   ['Siberian Trap','1. e4 c5 2. d4 cxd4 3. c3 dxc3 4. Nxc3 Nc6 5. Nf3 e6 6. Bc4 Qc7 7. O-O Nf6 8. Qe2 Ng4 9. h3 Nd4 10. Nxd4 Qh2#'],
   ['Bishop\'s Opening','1. e4 e5 2. Bc4 Nf6 3. d3 c6 4. Nf3 d5 5. Bb3 Bd6 6. Nc3 dxe4 7. Ng5 O-O 8. Ngxe4 Nxe4 9. Nxe4'],
 ];
+/* the idea of each trap, drawn as it plays: half-move number -> the arrows and circles shown once that move has landed
+   (red: the threat or what is hit, green: the winning idea, yellow: the bait). Written into the line as [%cal]/[%csl] comments */
+const TRAP_IDEAS={
+  'Scholar\'s Mate':{3:'[%cal Gc4f7][%csl Rf7]',5:'[%cal Rh5f7,Gc4f7][%csl Rf7]',6:'[%cal Rh5f7][%csl Rf7]'},
+  'Fool\'s Mate':{2:'[%cal Gd8h4]',3:'[%cal Rd8h4,Rh4e1][%csl Re1]'},
+  'Legal\'s Mate':{6:'[%cal Rg4d1][%csl Yf3]',9:'[%cal Rg4d1,Gc4f7,Gc3d5]',10:'[%cal Gc4f7][%csl Rf7]',12:'[%cal Gc3d5,Ge5d7][%csl Re7]'},
+  'Fried Liver Attack':{7:'[%cal Gg5f7,Gc4f7][%csl Rf7]',10:'[%cal Rg5f7][%csl Rf7]',12:'[%cal Gd1f3]',15:'[%cal Rc3d5,Rf3d5,Rc4d5][%csl Rd5]'},
+  'Blackburne Shilling Trap':{6:'[%cal Yf3e5][%csl Ye5]',8:'[%cal Rg5g2,Rg5e5]',10:'[%cal Rg2h1]',13:'[%cal Rd4f3][%csl Re1]'},
+  'Elephant Trap':{7:'[%cal Rg5d8][%csl Yf6]',11:'[%cal Yg5d8,Gc3d5]',12:'[%cal Gf8b4,Rb4e1][%csl Yd8]',18:'[%csl Gd5]'},
+  'Lasker Trap':{10:'[%cal Re3f2][%csl Rf2]',11:'[%cal Re3f2]',13:'[%cal Gf2g1][%csl Gg1]',16:'[%cal Rg4d1][%csl Rd1]'},
+  'Englund Gambit Trap':{8:'[%cal Rb4b2]',10:'[%cal Rb2a1,Rb2c1]',11:'[%cal Yc3b2]',12:'[%cal Rb4e1,Rb2c1][%csl Yc3]',15:'[%cal Rb2c1][%csl Rc1]'},
+  'Kieninger Trap':{12:'[%cal Rg4e5,Rc6e5,Re7e5][%csl Re5]',14:'[%cal Re5d3][%csl Rd3]',15:'[%cal Re5d3,Re7e2][%csl Re1]'},
+  'Noah\'s Ark Trap':{16:'[%cal Rc5d4]',17:'[%cal Gd5a8,Gb3f7]',21:'[%cal Gd5a8]',22:'[%cal Rc4b3][%csl Rb3]'},
+  'Fishing Pole Trap':{10:'[%csl Yg4]',12:'[%cal Rh8h1,Rd8h4]',14:'[%cal Rh4h2,Rh8h2][%csl Rh2]',16:'[%cal Rh4h2,Rg3h2][%csl Rh2]'},
+  'Siberian Trap':{12:'[%cal Gc7h2]',16:'[%cal Rc7h2,Rg4h2][%csl Rh2]',17:'[%cal Yh3g4]',18:'[%cal Rd4e2,Rd4f3,Rc7h2][%csl Rh2]',19:'[%cal Rc7h2][%csl Rh2]'},
+  'Bishop\'s Opening':{3:'[%cal Gc4f7][%csl Rf7]',13:'[%cal Gg5f7,Gb3f7][%csl Rf7]'},
+};
+// the trap's line with its idea written in as comments after the moves
+function withIdeas(name,pgn){const ideas=TRAP_IDEAS[name];if(!ideas)return pgn;let n=0;
+  return pgn.split(' ').map(t=>/^\d+\.+$/.test(t)?t:(ideas[++n]?`${t} {${ideas[n]}}`:t)).join(' ')}
 function fromFEN(fen){
   const f=fen.trim().split(/\s+/),rows=f[0].split('/');if(rows.length!==8)throw new Error('A FEN needs 8 ranks separated by /');
   const b=Array(64).fill(null);
@@ -1674,7 +1694,7 @@ $('loadLine').onclick=()=>loadAndShow($('lineIn').value,false);
    github.com/lichess-org/chess-openings). Type any part of a name or an ECO code; words can come in any order, accents are ignored. */
 const PICK={max:80}; // results shown at once
 const fold=x=>x.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-const named=TRAPS.map(([name,pgn])=>({name,pgn,eco:'',trap:1,key:fold(name+' trap')}));
+const named=TRAPS.map(([name,pgn])=>({name,pgn,shown:withIdeas(name,pgn),eco:'',trap:1,key:fold(name+' trap')}));
 let openingsReady=false,pickHits=[],pickAt=-1;
 fetch('data/openings.txt').then(r=>{if(!r.ok)throw new Error(r.status);return r.text()}).then(t=>{
   for(const row of t.split('\n').slice(1)){const[eco,name,pgn]=row.split('\t');if(pgn)named.push({eco,name,pgn:pgn.trim(),key:fold(eco+' '+name)})}
@@ -1695,12 +1715,12 @@ function renderPick(){
   ul.querySelector('[aria-selected="true"]')?.scrollIntoView({block:'nearest'})}
 function showPick(on){$('openList').hidden=!on;$('openSearch').setAttribute('aria-expanded',String(on));if(on)renderPick()}
 function choosePick(i){const o=pickHits[i];if(!o)return;showPick(false);const inp=$('openSearch');inp.value=o.name;inp.blur(); // blur: the arrow keys step the line again
-  $('recTitle').value=o.name;$('lineIn').value=o.pgn;loadAndShow(o.pgn,false)}
+  const pgn=o.shown??o.pgn;$('recTitle').value=o.name;$('lineIn').value=pgn;loadAndShow(pgn,false)}
 $('openSearch').addEventListener('input',()=>{pickAt=-1;showPick(true)});
 /* preset videos: a list that takes the panel's place (the Videos button opens it and, pressed again, brings the panel back). A preset is a
    line with its title and take settings: the traps are built in, and Save keeps the current setup in this browser */
 const PRESET_KEYS=['frame','speed','rhythm','leadIn','hold','camStyle']; // the settings a saved preset keeps (select ids)
-const BUILTIN_PRESETS=TRAPS.map(([name,pgn])=>({name,pgn,title:name}));
+const BUILTIN_PRESETS=TRAPS.map(([name,pgn])=>({name,pgn:withIdeas(name,pgn),title:name}));
 let userPresets=[];try{const v=JSON.parse(lsGet('chess3d-presets')||'[]');if(Array.isArray(v))userPresets=v.filter(p=>p&&p.name&&p.pgn)}catch{}
 const escHTML=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const mainPanel=document.querySelector('main>aside:not(#presetPanel)');
@@ -2139,7 +2159,7 @@ function indexBook(list){bookNext.clear();
   for(const o of list){const t=o.pgn.split(/\s+/).filter(x=>x&&!/^\d+\.+$/.test(x)&&!/^(1-0|0-1|1\/2-1\/2|\*)$/.test(x)).map(bareSan);
     for(let i=0;i<Math.min(t.length,BOOK.plies);i++){const k=t.slice(0,i).join(' ');let m=bookNext.get(k);if(!m)bookNext.set(k,m=new Map());m.set(t[i],(m.get(t[i])||0)+1)}}}
 function bookMarks(){
-  if(ply>=bookPlies||startFEN)return[];const m=bookNext.get(line.slice(0,ply).map(x=>bareSan(x.san)).join(' '));if(!m)return[];
+  if(ply>=bookPlies||startFEN||arrowsAt(ply).length)return[]; /* a line's own arrows there say more */const m=bookNext.get(line.slice(0,ply).map(x=>bareSan(x.san)).join(' '));if(!m)return[];
   const own=line[ply]&&bareSan(line[ply].san),ranked=[...m.keys()].sort((a,b)=>m.get(b)-m.get(a)),pick=ranked.slice(0,BOOK.max);
   if(own&&m.has(own)&&!pick.includes(own))pick[pick.length-1]=own; // the line's own move is always shown
   const moves=legal(state);
