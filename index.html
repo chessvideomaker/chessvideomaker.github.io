@@ -131,7 +131,7 @@ aside[hidden]{display:none}
 @media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}aside{max-height:300px}}
 @media(max-width:600px){.fig{height:70vh}.btns{margin-inline-start:0}}
 /* fixed-label toggles show their state by fill */
-#flat[aria-pressed=true],#hd[aria-pressed=true],.shows button[aria-pressed=true]{background:var(--brass);color:#1d1510;border-color:var(--brass)}
+#hd[aria-pressed=true],.shows button[aria-pressed=true]{background:var(--brass);color:#1d1510;border-color:var(--brass)}
 /* one calm button size in the panel */
 aside button{min-height:40px;padding:0 10px;font-size:14px}
 #recBtn,#recArm{min-height:48px;font-size:15px}
@@ -143,6 +143,12 @@ aside button{min-height:40px;padding:0 10px;font-size:14px}
 .row2 button{white-space:nowrap;padding:0 6px;font-size:13px}
 .row2.shows{grid-template-columns:repeat(3,1fr)}
 .row2.shows button{font-size:12px;padding:0 3px}
+/* on/off switches: the label, then a track whose knob slides right and turns gold when on */
+.sw{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 10px 0 12px;font-size:13px}
+.sw i{position:relative;flex:none;width:38px;height:22px;border-radius:999px;background:var(--line);transition:background .18s}
+.sw i::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--mute);transition:transform .18s,background .18s}
+.sw[aria-checked=true] i{background:var(--brass)}.sw[aria-checked=true] i::after{transform:translateX(16px);background:#1d1510}
+@media(prefers-reduced-motion:reduce){.sw i,.sw i::after{transition:none}}
 #moves{margin-bottom:8px}
 .credit{font-size:11px}
 /* collapsed groups */
@@ -178,8 +184,6 @@ details.more>.crowns{margin:6px 0 10px}
     <button id="presetsBtn" aria-pressed="false" title="Preset videos: a list of ready lines to record (press again to go back)">Preset videos</button>
     <button id="undo" disabled title="Take back the last move">Undo</button>
     <button id="flip" title="Look from the other side">Flip</button>
-    <button id="flat" aria-pressed="false" title="Flat 2D board (press again for 3D)">2D</button>
-    <button id="reset" title="Start a new game">New game</button>
   </div>
 </header>
 <main>
@@ -218,9 +222,9 @@ details.more>.crowns{margin:6px 0 10px}
     <button id="camReset" title="Frame the whole board again">Reset view</button>
     <button id="previewBtn" title="Play the take as it will be recorded, without saving. Esc stops.">▶ Preview take</button>
   </div>
-  <div class="row2 shows" role="group" aria-label="What is in the scene">
-    <button id="emblemBtn" aria-pressed="true" title="Show or hide the timeskipchess and chess atlas emblems">Emblems</button>
-    <button id="soundBtn" aria-pressed="true" title="Move sounds, here and in the saved video">Sound</button>
+  <div class="row2 switches" role="group" aria-label="What is in the scene">
+    <button id="emblemBtn" class="sw" role="switch" aria-checked="true" title="Show or hide the timeskipchess and chess atlas emblems">Emblems<i aria-hidden="true"></i></button>
+    <button id="soundBtn" class="sw" role="switch" aria-checked="true" title="Move sounds, here and in the saved video">Sound<i aria-hidden="true"></i></button>
   </div>
   <div class="row2 shows" role="group" aria-label="The world around the board">
     <button id="worldRoom" aria-pressed="true" title="The table in a dark room, on a plank floor">Room</button>
@@ -252,7 +256,6 @@ details.more>.crowns{margin:6px 0 10px}
       <label for="leadIn">Lead-in <select id="leadIn" title="How long the take shows the starting position (the camera swings in) before the first move"><option value="1">1 s</option><option value="2" selected>2 s</option><option value="3">3 s</option></select></label>
       <label for="hold">End hold <select id="hold" title="How long the take stays on the final position before it fades out"><option value="2">2 s</option><option value="3" selected>3 s</option><option value="5">5 s</option></select></label>
       <label for="rhythm">Rhythm <select id="rhythm" title="Dramatic: quiet moves go quickly, the big moments get time. Even: every move the same"><option value="drama">Dramatic</option><option value="even">Even</option></select></label>
-      <label for="loop">Repeat <select id="loop" title="Preview only: Loop plays the take again until you stop it. A saved video is always one take"><option value="1">Loop</option><option value="0">Once</option></select></label>
     </div>
   </details>
 
@@ -260,7 +263,6 @@ details.more>.crowns{margin:6px 0 10px}
     <summary>Board &amp; pieces</summary>
     <div class="crowns">
       <label for="pieceSet">Pieces <select id="pieceSet"><option value="cartoon">Googly eyes</option><option value="classic">Classic</option></select></label>
-      <label for="mover">Mover <select id="mover"><option value="idle">Nobody</option><option value="fish">Fish</option></select></label>
       <label for="pieceSpeed">Glide <input id="pieceSpeed" type="range" min="0" max="5" step="0.1" value="1" aria-describedby="pieceSpeedOut"></label>
       <p id="pieceSpeedOut">1×</p>
       <label for="arrowStyle">Arrows <select id="arrowStyle"><option value="straight">Straight</option><option value="arc">Arc</option></select></label>
@@ -270,9 +272,6 @@ details.more>.crowns{margin:6px 0 10px}
       <label for="sheetOn" title="A scoresheet on the table beside the board: the moves played so far, with their grades">Move list <select id="sheetOn"><option value="1">Shown</option><option value="0">Hidden</option></select></label>
       <label for="plaqueOn" title="A nameplate on the table naming the opening the line is in">Opening name <select id="plaqueOn"><option value="1">Shown</option><option value="0">Hidden</option></select></label>
       <label for="gradeShow" title="Move grades from Stockfish: icons in the move list, and a badge over the piece that moved">Grades <select id="gradeShow"><option value="all">All moves</option><option value="key">Key moves</option><option value="off">Off</option></select></label>
-      <label for="crownW">White ♔ <select id="crownW"></select></label>
-      <label for="crownB">Black ♚ <select id="crownB"></select></label>
-      <p id="crownNote">Ranked 1 (least desirable) to 10 (most).</p>
       <button id="hd" aria-pressed="true" title="Sharper shadows and effects (turn off if it stutters)">High quality</button>
     </div>
   </details>
@@ -890,8 +889,7 @@ function buildCrown(t){
   }
   return G;
 }
-let crownChoice={w:0,b:0};
-try{const sv=JSON.parse(localStorage.getItem('chess3d-crowns')||'null');if(sv&&CROWNS[sv.w]&&CROWNS[sv.b])crownChoice=sv}catch{}
+const crownChoice={w:0,b:0}; // the crown settings are gone (user, 2026-12-09): both kings wear the classic cross, whatever was saved before
 function dressKing(g){
   if(!g.userData.slot)return;const t=crownChoice[g.userData.kc];
   g.userData.slot.clear();g.userData.cross.visible=!t;
@@ -989,7 +987,7 @@ function ui(){gradeLine(); // starts grading a changed line (returns at once whe
 }
 const GLIDE=.38; // seconds a piece takes to glide to its square, at Piece speed 1
 let pieceSpeed=1; // Captura's Game Speed: scales only the pieces' glides; the camera, figure and fish keep real time
-let mover='idle',figureOn=false; /* the hooded figure is retired: it and its chair are no longer in the scene */ // who moves the pieces: nobody (they glide on their own while the hooded figure sits still), the hooded player, or the fish
+let mover='idle',figureOn=false; /* the Mover setting is gone (user, 2026-12-09): pieces always glide on their own; the fish's slap stays dormant */ /* the hooded figure is retired: it and its chair are no longer in the scene */ // who moves the pieces: nobody (they glide on their own while the hooded figure sits still), the hooded player, or the fish
 function doMove(m,promoT='Q',fromLine=false){
   endReach();land();fishJump=null;clearFx();
   for(const g of meshes.values()){const a=g.userData.anim;if(a){g.position.copy(a.to);g.position.y+=jolt;g.userData.anim=null}} // finish the last move's slides first
@@ -1034,11 +1032,9 @@ function clickSquare(sq){
 $('promoBtns').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   $('promo').classList.remove('on');const m=pending;pending=null;doMove(m,b.dataset.t)});
 $('undo').onclick=()=>goTo(ply-1);
-$('reset').onclick=()=>{endReach();newGame()};
 $('pieceSpeed').oninput=e=>{pieceSpeed=+e.target.value;$('pieceSpeedOut').textContent=pieceSpeed?`${pieceSpeed.toFixed(1).replace(/\.0$/,'')}×`:'0× (frozen)'};
-$('mover').onchange=e=>{endReach();mover=e.target.value};
 // an on/off button for part of the scene, remembered between visits (on unless turned off)
-function onOffButton(id,key,set,after,dflt=true){const v=lsGet(key);let on=v==null?dflt:v!=='0'; /* dflt: before it was ever pressed */const b=$(id),show=()=>b.setAttribute('aria-pressed',String(on));set(on);show();
+function onOffButton(id,key,set,after,dflt=true){const v=lsGet(key);let on=v==null?dflt:v!=='0'; /* dflt: before it was ever pressed */const b=$(id),show=()=>b.setAttribute('aria-checked',String(on)); /* a role=switch button */set(on);show();
   b.onclick=()=>{on=!on;set(on);show();lsSet(key,on?'1':'0');after?.(on)}}
 $('pieceSet').value=pieceSet;
 $('pieceSet').onchange=e=>{pieceSet=e.target.value;lsSet('chess3d-pieces',pieceSet);rebuildPieces()};
@@ -1046,12 +1042,6 @@ function rebuildPieces(){endReach();land();clearFx(); // finish any move in flig
   for(const[id,g]of meshes){const a=g.userData.anim,n=pieceMesh(g.userData.t);
     n.position.copy(a?a.to:g.position);n.visible=g.visible;n.userData.id=id;scene.remove(g);meshes.set(id,n);dressKing(n)}
   settleFx()}
-for(const[c,id]of[['w','crownW'],['b','crownB']]){
-  const sel=$(id);sel.innerHTML=CROWNS.map(([n],i)=>`<option value="${i}">${i?i+'. ':''}${n}</option>`).join('');sel.value=crownChoice[c];
-  sel.onchange=()=>{crownChoice[c]=+sel.value;$('crownNote').textContent=CROWNS[+sel.value][1];
-    lsSet('chess3d-crowns',JSON.stringify(crownChoice));
-    for(const g of meshes.values())if(g.userData.kc===c)dressKing(g)};
-}
 $('flip').onclick=()=>{flipped=!flipped;flipTable();camHome();drawMarks()};
 $('hd').onclick=()=>{if(!composer)return;hd=!hd;$('hd').setAttribute('aria-pressed',hd);
   sun.shadow.mapSize.setScalar(hd?4096:2048);sun.shadow.map?.dispose();sun.shadow.map=null;
@@ -1968,8 +1958,7 @@ b2.addEventListener('click',e=>{const r=b2.getBoundingClientRect(),col=Math.floo
   if(col>=0&&col<8&&row>=0&&row<8)clickSquare(sqAt2(row,col))});
 function setFlat(on){flat=on;b2.hidden=!on;renderer.domElement.style.visibility=on?'hidden':'';
   if(on){for(const el of pcs2.values())el.remove();pcs2.clear()}
-  $('flat').setAttribute('aria-pressed',on);resize();draw2D()}
-$('flat').onclick=()=>setFlat(!flat);
+  resize();draw2D()} // the 2D button is gone (user, 2026-12-09): the flat board stays off; kept dormant like the hooded figure
 
 /* ---------- record mode: clean frame, fade in from black, play the line, hold, fade out, loop ---------- */
 let rec=null,frame='full',vid=null;
@@ -2015,7 +2004,7 @@ async function take(){
   while(busy()){await wait(80);if(rec!==R)return}
   await wait(+$('hold').value*1000);if(rec!==R)return;
   fadeTo(true,500);await wait(700);if(rec!==R)return;
-  if($('loop').value==='1'&&!vid)take();else stopRec(true); // a video file is one take
+  stopRec(true); // one take, preview or video (the Loop setting is gone, user 2026-12-09)
 }
 const REC_HINT='Saves a video file when the take ends. Esc cancels.';
 async function startRec(save=true,from=0){ // save=false: a preview, the same take without the file; from: the ply it starts at
