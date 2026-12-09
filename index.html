@@ -226,7 +226,7 @@ details.more>.crowns{margin:6px 0 10px}
     <label for="recTitle">Title <input id="recTitle" type="text" placeholder="Shown on screen"></label>
     <label for="frame">Frame <select id="frame"><option value="full">Fill</option><option value="sh">9:16 Shorts</option><option value="wide">16:9</option><option value="sq">1:1</option></select></label>
     <label for="speed">Pace <select id="speed"><option value="1.1">Fast</option><option value="2" selected>Normal</option><option value="3.2">Slow</option></select></label>
-    <label for="vidSize">Size <select id="vidSize" title="Discord: the saved video is shrunk to fit Discord's free 10 MB upload limit. Full: the full-quality recording"><option value="discord">Discord (under 10 MB)</option><option value="full">Full quality</option></select></label>
+    <label for="vidSize">Export <select id="vidSize" title="Small: the saved video is shrunk to fit Discord's free 10 MB upload limit. Normal: the full-quality recording, for YouTube"><option value="discord">Small (Discord, under 10 MB)</option><option value="full">Normal (full quality)</option></select></label>
     <div class="row2 recRow">
       <button id="recBtn" title="Record now: the take fades up from black, plays the line from move 1 and is saved as a video file. Esc cancels.">● Record now</button>
       <button id="recArm" aria-pressed="false" title="Record on Play: the next press of Play (or Space) starts the take from the position on the board. Press again to call it off.">● On Play</button>
@@ -1196,8 +1196,25 @@ function fishSmack(x){fishJump={t:0,x:Math.max(-3,Math.min(3,x)),hit:false}}
 const SND={vol:.8,on:true};let actx=null,sndOut=null,sndRec=null;
 function snd(){ // the audio graph, made on first use; the browser only lets it play after a click or a key, and every take starts with one
   if(!sndOut){try{actx=new AudioContext();sndOut=actx.createGain();sndOut.gain.value=SND.on?SND.vol:0;sndOut.connect(actx.destination);
-    sndRec=actx.createMediaStreamDestination();sndOut.connect(sndRec);loadWood(actx);loadCaptures(actx)}catch{return null}}
+    sndRec=actx.createMediaStreamDestination();sndOut.connect(sndRec);loadWood(actx);loadCaptures(actx);makeTap(actx)}catch{return null}}
   if(actx.state==='suspended')actx.resume().catch(()=>{});return actx}
+/* the tap: a copy of every sample the master gain puts out, each batch stamped with its place on the audio clock. A saved video takes
+   its sound from here, not from the browser's recorder, which can drop stretches of audio while the page is busy and so pull every
+   later sound early */
+const TAP_JS=`registerProcessor('tap',class extends AudioWorkletProcessor{constructor(){super();this.on=false;this.port.onmessage=e=>{this.on=e.data}}
+  process([inp]){if(this.on&&inp.length){this.port.postMessage({at:currentFrame,ch:inp.map(c=>c.slice())})}return true}})`;
+let tap=null;
+function makeTap(c){if(!c.audioWorklet)return;const url=URL.createObjectURL(new Blob([TAP_JS],{type:'text/javascript'}));
+  c.audioWorklet.addModule(url).then(()=>{const n=new AudioWorkletNode(c,'tap',{numberOfInputs:1,numberOfOutputs:1,channelCount:2,channelCountMode:'explicit'});
+    sndOut.connect(n);n.connect(c.destination); // its output is silence; joined to the speakers so the browser keeps running it
+    tap={node:n,blocks:null};n.port.onmessage=e=>tap.blocks?.push(e.data)}).catch(()=>{}).finally(()=>URL.revokeObjectURL(url))}
+function tapStart(){if(!tap)return null;tap.blocks=[];tap.node.port.postMessage(true);return Math.round(actx.currentTime*actx.sampleRate)}
+// the take's sound from frame at0 on, len seconds long, as an AudioBuffer (silence wherever nothing came)
+function tapTake(at0,len){if(!tap?.blocks)return null;tap.node.port.postMessage(false);const blocks=tap.blocks;tap.blocks=null;
+  const sr=actx.sampleRate,n=Math.ceil(len*sr),buf=new AudioBuffer({length:n,numberOfChannels:2,sampleRate:sr});
+  for(const{at,ch}of blocks)for(let c=0;c<2;c++){const d=ch[Math.min(c,ch.length-1)],o=at-at0;
+    if(o>=n||o+d.length<=0)continue;const from=Math.max(0,-o);buf.getChannelData(c).set(d.subarray(from,Math.min(d.length,n-o)),o+from)}
+  return buf}
 for(const ev of['pointerdown','keydown'])addEventListener(ev,()=>snd(),{once:true,capture:true}); // Safari only lets sound start inside a click or a key
 function noiseHit(c,t,dur,type,freq,q,gain){ // a burst of noise that dies away, through one filter
   const len=Math.ceil(dur*c.sampleRate),buf=c.createBuffer(1,len,c.sampleRate),d=buf.getChannelData(0);
@@ -2020,7 +2037,7 @@ function startVideo(){
   const stream=cv.captureStream(VIDEO_FPS);if(snd())stream.addTrack(sndRec.stream.getAudioTracks()[0]); // the move sounds, as heard
   const mr=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:VIDEO_BITRATE,audioBitsPerSecond:VIDEO_AUDIO_BITRATE}),chunks=[];
   mr.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
-  vid={w,h,cv,ctx,mr,chunks,type};mr.start(1000);
+  vid={w,h,cv,ctx,mr,chunks,type};mr.start(1000);vid.at0=tapStart();
   $('recMsg').textContent=`Recording ${w}×${h}. Keep this tab in front. Esc cancels.`;
 }
 function videoFrame(){
@@ -2043,6 +2060,18 @@ function wrapText(ctx,text,max){const out=[];let cur='';
    can overshoot a little, so a file still over the limit is encoded once more, smaller by the overshoot */
 const DISCORD={bytes:9.5e6,limit:10*1024*1024,audio:96e3,fps:30,minVideo:250e3,mux:.97,lib:'https://cdn.jsdelivr.net/npm/mediabunny@1.66.5/+esm'};
 const mb=n=>(n/1048576).toFixed(1)+' MB';
+/* the recorded picture with the tapped sound: the video's packets are copied as they are (no re-encode), the sound encoded fresh.
+   MP4 with AAC where the recording is H.264, else WebM with Opus */
+async function withTapSound(blob,at0){const M=await import(DISCORD.lib);
+  const input=new M.Input({source:new M.BlobSource(blob),formats:M.ALL_FORMATS}),vt=await input.getPrimaryVideoTrack();if(!vt)throw new Error('no video');
+  const len=await vt.computeDuration(),sound=tapTake(at0,len);if(!sound)throw new Error('no tapped sound');
+  const codec=await vt.getCodec(),mp4=codec==='avc',output=new M.Output({format:mp4?new M.Mp4OutputFormat({fastStart:'in-memory'}):new M.WebMOutputFormat(),target:new M.BufferTarget()});
+  const vs=new M.EncodedVideoPacketSource(codec),as=new M.AudioBufferSource({codec:mp4?'aac':'opus',bitrate:VIDEO_AUDIO_BITRATE});
+  output.addVideoTrack(vs,{frameRate:VIDEO_FPS});output.addAudioTrack(as);await output.start();
+  const meta={decoderConfig:await vt.getDecoderConfig()};let first=true;
+  for await(const p of new M.EncodedPacketSink(vt).packets()){await vs.add(p,first?meta:undefined);first=false}
+  await as.add(sound);vs.close();as.close();await output.finalize();
+  return new Blob([output.target.buffer],{type:mp4?'video/mp4':'video/webm'})}
 async function shrinkVideo(blob){const M=await import(DISCORD.lib);
   const len=await new M.Input({source:new M.BlobSource(blob),formats:M.ALL_FORMATS}).computeDuration();if(!(len>0))throw new Error('no duration');
   let video=Math.max(DISCORD.minVideo,Math.floor(DISCORD.bytes*8*DISCORD.mux/len-DISCORD.audio)),out=null;
@@ -2055,16 +2084,18 @@ async function shrinkVideo(blob){const M=await import(DISCORD.lib);
     if(out.size<=DISCORD.limit)return out;video=Math.max(DISCORD.minVideo,Math.floor(video*DISCORD.bytes/out.size*.95))}
   return out}
 function endVideo(save,why){
-  const{mr,chunks,type}=vid;vid=null;
+  const{mr,chunks,type,at0}=vid;vid=null;
   mr.onstop=()=>{
     if(!save){$('recMsg').textContent=why||'Cancelled. Nothing was saved.';return}
     const ext=type.startsWith('video/mp4')?'mp4':'webm',name=(($('recTitle').value.trim()||openingNow()?.name||'chessvideomaker')
       .normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'chessvideomaker')+'.'+ext;
-    const raw=new Blob(chunks,{type:type.split(';')[0]}),give=(b,n,msg)=>{const url=URL.createObjectURL(b);
+    const taken=new Blob(chunks,{type:type.split(';')[0]}),give=(b,n,msg)=>{const url=URL.createObjectURL(b);
       Object.assign(document.createElement('a'),{href:url,download:n}).click();setTimeout(()=>URL.revokeObjectURL(url),60000);$('recMsg').textContent=msg};
+    $('recMsg').textContent='Saving…';
+    (at0==null?Promise.reject(new Error('no tap')):withTapSound(taken,at0)).catch(e=>{console.warn("Kept the recorder's own sound",e);return taken}).then(raw=>{
     if($('vidSize').value!=='discord'||raw.size<=DISCORD.bytes){give(raw,name,`Saved ${name} (${mb(raw.size)}) to your downloads.`);return}
     shrinkVideo(raw).then(small=>give(small,name.replace(/\.\w+$/,'.mp4'),`Saved ${name.replace(/\.\w+$/,'.mp4')} (${mb(small.size)}, fits Discord) to your downloads.`))
-      .catch(e=>{console.warn('Could not shrink the video',e);give(raw,name,`Saved ${name} at full size (${mb(raw.size)}): this browser could not shrink it for Discord.`)})};
+      .catch(e=>{console.warn('Could not shrink the video',e);give(raw,name,`Saved ${name} at full size (${mb(raw.size)}): this browser could not shrink it for Discord.`)})})};
   mr.stop();
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&vid)stopRec(false,'Stopped, nothing saved: a video only records while its tab is in front.')});
@@ -2164,6 +2195,7 @@ function sacrifice(before,after,m,mover){const was=enPrise(before,mover),now=enP
     if(sq!==m.to&&was.has(id))v=Math.max(0,v-was.get(id)); // already hanging before the move: not given up by it
     most=Math.max(most,v)}
   return most-(after.captured?seeVal(after.captured):0)}
+const BOOK_BAD=new Set(['mistake','blunder']);
 // book: every prefix of every named opening (not the traps, which are built on mistakes), checks and glyphs left off
 let bookSet=null,bookFor=-1;
 const plainSan=t=>t.replace(/[+#!?]+$/,'');
@@ -2179,7 +2211,6 @@ function inBook(i){
 function gradeMove(i,P,E0,E1){
   const x=line[i],s=P[i],n=P[i+1],mover=s.turn;
   if(legal(s).length===1)return{g:'forced'};
-  if(!startFEN&&inBook(i))return{g:'book'};
   const best=E0.lines[0],second=E0.lines[1],wpBest=winP(best),over=!legal(n).length;
   const wpPlayed=over?(inCheck(n)?1:.5):1-winP(E1.lines[0]),isBest=uciOf(x)===best.pv[0];
   const loss=isBest?0:Math.max(0,wpBest-wpPlayed);
@@ -2190,6 +2221,8 @@ function gradeMove(i,P,E0,E1){
   const mateSac=best.mate>0&&isBest&&!(second?.mate>0&&second.mate<=best.mate);
   if((g==='best'||g==='excellent')&&!over&&wpPlayed>=B.after&&(wpBest<B.before||mateSac)&&sacrifice(s,n,x.m,mover)>=B.sac){base=g;g='brilliant'}
   else if(g==='best'&&isBest&&second&&wpBest-winP(second)>=GRADE.great.gap&&winP(second)<GRADE.great.below&&!recapture)g='great';
+  // a move of a named line is Book, unless it gives a lot away: some named lines are named for the blunder (Fool's Mate's 2.g4)
+  if(!startFEN&&inBook(i)&&!BOOK_BAD.has(g))return{g:'book'};
   return{g,base,before:wpBest,after:wpPlayed,best:best.pv[0]}}
 // what a move shows: a !! written in the loaded line makes it brilliant whatever the engine says
 function gradeAt(i){const x=line[i];if(!x)return null;if(x.userBril===true)return'brilliant';const g=x.grade?.g||null;return x.userBril===false&&g==='brilliant'?x.grade.base||'best':g}
