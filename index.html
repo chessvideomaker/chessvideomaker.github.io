@@ -103,6 +103,16 @@ body.rec .fig[data-frame="16:9"]{width:min(100vw,calc(100vh*16/9));height:auto}
 #moves span:first-child{color:var(--mute)}
 #moves .empty{display:block;color:var(--mute)}
 .hint{font-size:13px;color:var(--mute);margin:10px 0 0}
+aside[hidden]{display:none}
+#presetPanel>*{flex-shrink:0} /* the panel scrolls; its parts keep their height */
+#presetSave{margin:12px 0 6px}
+.presets{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:6px}
+.presets li{display:flex;gap:6px;min-width:0}
+.presets .sec{font-size:12px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.06em;margin:8px 0 0}
+.presets .pick{flex:1;min-width:0;display:grid;gap:2px;justify-items:start;text-align:left;padding:8px 10px;height:auto}
+.presets .pick span{font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.presets .pick small{font-size:12px;font-weight:500;color:var(--mute);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.presets .del{flex:none;width:36px;padding:0}
 .hint a{color:inherit}
 #captured{display:flex;flex-direction:column;gap:2px;font-size:22px;line-height:1.2;margin-bottom:10px;min-height:56px}
 #promo{position:absolute;inset:0;display:none;place-items:center;background:rgb(0 0 0/.45);z-index:3}
@@ -150,6 +160,7 @@ details.more>.crowns{margin:6px 0 10px}
   <h1>ChessVideoMaker</h1>
   <div id="status">White to move</div>
   <div class="btns">
+    <button id="presetsBtn" aria-pressed="false" title="Preset videos: a list of ready lines to record (press again to go back)">Videos</button>
     <button id="undo" disabled title="Take back the last move">Undo</button>
     <button id="flip" title="Look from the other side">Flip</button>
     <button id="flat" aria-pressed="false" title="Flat 2D board (press again for 3D)">2D</button>
@@ -245,6 +256,13 @@ details.more>.crowns{margin:6px 0 10px}
   </details>
   <p class="hint credit">Hooded figure: <a href="https://sketchfab.com/3d-models/pbr-shadowkin-mage-rigged-7aab96637055455297d158584b1602cd" target="_blank" rel="noopener">PBR Shadowkin Mage (Rigged)</a> by Ferocious Industries, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Changed: seated and posed, textures compressed, painted black. Pieces: <a href="https://polyhaven.com/a/chess_set" target="_blank" rel="noopener">Chess Set</a> by Riley Queen, Poly Haven (CC0). Openings: <a href="https://github.com/lichess-org/chess-openings" target="_blank" rel="noopener">Lichess chess-openings</a> (CC0). Grades: <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener">Stockfish.js 19</a> (GPL-3.0).</p>
 </aside>
+  <aside id="presetPanel" hidden aria-label="Preset videos">
+    <h2>Preset videos</h2>
+    <p class="msg">Pick one to load its line, title and take settings.</p>
+    <button id="presetSave" title="Keep the line on the board, its title and the take settings as a preset in this browser">+ Save current as preset</button>
+    <p id="presetMsg" class="msg" aria-live="polite"></p>
+    <ul id="presetList" class="presets"></ul>
+  </aside>
 </main>
 <button id="stopTake">■ Stop</button>
 <script type="module">
@@ -1679,6 +1697,32 @@ function showPick(on){$('openList').hidden=!on;$('openSearch').setAttribute('ari
 function choosePick(i){const o=pickHits[i];if(!o)return;showPick(false);const inp=$('openSearch');inp.value=o.name;inp.blur(); // blur: the arrow keys step the line again
   $('recTitle').value=o.name;$('lineIn').value=o.pgn;loadAndShow(o.pgn,false)}
 $('openSearch').addEventListener('input',()=>{pickAt=-1;showPick(true)});
+/* preset videos: a list that takes the panel's place (the Videos button opens it and, pressed again, brings the panel back). A preset is a
+   line with its title and take settings: the traps are built in, and Save keeps the current setup in this browser */
+const PRESET_KEYS=['frame','speed','rhythm','leadIn','hold','camStyle']; // the settings a saved preset keeps (select ids)
+const BUILTIN_PRESETS=TRAPS.map(([name,pgn])=>({name,pgn,title:name}));
+let userPresets=[];try{const v=JSON.parse(lsGet('chess3d-presets')||'[]');if(Array.isArray(v))userPresets=v.filter(p=>p&&p.name&&p.pgn)}catch{}
+const escHTML=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const mainPanel=document.querySelector('main>aside:not(#presetPanel)');
+function showPresets(on){$('presetPanel').hidden=!on;mainPanel.hidden=on;$('presetsBtn').setAttribute('aria-pressed',String(on));if(on){$('presetMsg').textContent='';renderPresets()}}
+function renderPresets(){
+  const row=(p,i,mine)=>`<li><button class="pick" data-i="${i}" data-mine="${mine?1:''}"><span>${escHTML(p.name)}</span><small>${escHTML(tail(p.pgn.replace(/\[[^\]]*\]\s*/g,'').replace(/\{[^}]*\}\s*/g,'')))}</small></button>`
+    +(mine?`<button class="del" data-i="${i}" title="Delete this preset" aria-label="Delete ${escHTML(p.name)}">×</button>`:'')+'</li>';
+  $('presetList').innerHTML=(userPresets.length?'<li class="sec">Saved</li>'+userPresets.map((p,i)=>row(p,i,1)).join(''):'')
+    +'<li class="sec">Traps</li>'+BUILTIN_PRESETS.map((p,i)=>row(p,i,0)).join('')}
+function usePreset(p){showPresets(false);$('recTitle').value=p.title??p.name;$('lineIn').value=p.pgn;
+  for(const k of PRESET_KEYS){const el=$(k);if(p[k]!=null&&[...el.options].some(o=>o.value===p[k])&&el.value!==p[k]){el.value=p[k];el.dispatchEvent(new Event('change'))}}
+  loadAndShow(p.pgn,false);if(line.length)$('lineMsg').textContent=`Loaded the preset “${p.name}”. Press ▶ Preview take or ● Record.`}
+$('presetList').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;
+  if(b.classList.contains('del')){const p=userPresets[i];if(!p||!confirm(`Delete the preset “${p.name}”?`))return;
+    userPresets.splice(i,1);lsSet('chess3d-presets',JSON.stringify(userPresets));renderPresets();$('presetMsg').textContent=`Deleted “${p.name}”.`;return}
+  const p=b.dataset.mine?userPresets[i]:BUILTIN_PRESETS[i];if(p)usePreset(p)};
+$('presetSave').onclick=()=>{if(!line.length){$('presetMsg').textContent='Load or play a line first.';return}
+  const title=$('recTitle').value.trim(),name=title||openingNow()?.name||'Untitled line',p={name,pgn:linePGN(),title};
+  for(const k of PRESET_KEYS)p[k]=$(k).value;
+  const j=userPresets.findIndex(x=>x.name===name);if(j>=0)userPresets[j]=p;else userPresets.unshift(p); // the same name replaces the old one
+  lsSet('chess3d-presets',JSON.stringify(userPresets));renderPresets();$('presetMsg').textContent=`Saved “${name}”${j>=0?' (replaced the old one)':''}.`};
+$('presetsBtn').onclick=()=>showPresets($('presetPanel').hidden);
 $('openSearch').addEventListener('focus',e=>{e.target.select();pickAt=-1;showPick(true)});
 $('openSearch').addEventListener('blur',()=>showPick(false));
 $('openSearch').addEventListener('keydown',e=>{const n=Math.min(pickHits.length,PICK.max);
@@ -1687,8 +1731,10 @@ $('openSearch').addEventListener('keydown',e=>{const n=Math.min(pickHits.length,
   else if(e.key==='Escape'&&pickOpen()){showPick(false);e.preventDefault();e.stopPropagation()}});
 $('openList').addEventListener('mousedown',e=>e.preventDefault()); // keep focus in the box while picking
 $('openList').addEventListener('click',e=>{const li=e.target.closest('[data-i]');if(li)choosePick(+li.dataset.i)});
-$('copyLine').onclick=()=>{if(!line.length&&!startFEN){$('lineMsg').textContent='No moves to copy yet.';return}const off=lineStart.turn==='b'?1:0,txt=line.map((x,i)=>{const k=i+off;return(k%2===0?`${lineStart.fm+(k>>1)}. `:(i===0?`${lineStart.fm}... `:''))+x.san+(x.nag||'')+marksPGN(x.marks)}).join(' ');
-  const full=(startFEN?`[FEN "${startFEN}"]\n`:'')+marksPGN(startMarks).trimStart()+(startMarks.length?' ':'')+txt;$('lineIn').value=full;navigator.clipboard?.writeText(full).then(()=>{$('lineMsg').textContent='Copied the line.';$('lineMsg').className='msg'},()=>{})};
+function linePGN(){const off=lineStart.turn==='b'?1:0,txt=line.map((x,i)=>{const k=i+off;return(k%2===0?`${lineStart.fm+(k>>1)}. `:(i===0?`${lineStart.fm}... `:''))+x.san+(x.nag||'')+marksPGN(x.marks)}).join(' ');
+  return(startFEN?`[FEN "${startFEN}"]\n`:'')+marksPGN(startMarks).trimStart()+(startMarks.length?' ':'')+txt}
+$('copyLine').onclick=()=>{if(!line.length&&!startFEN){$('lineMsg').textContent='No moves to copy yet.';return}
+  const full=linePGN();$('lineIn').value=full;navigator.clipboard?.writeText(full).then(()=>{$('lineMsg').textContent='Copied the line.';$('lineMsg').className='msg'},()=>{})};
 // stepping
 const busy=()=>!!reach||!!fishJump||[...meshes.values()].some(g=>g.userData.anim);
 const atEnd=()=>ply>=line.length&&beat>=arrowsAt(ply).length;
