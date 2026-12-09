@@ -216,6 +216,7 @@ details.more>.crowns{margin:6px 0 10px}
     <button id="worldDim" aria-pressed="false" title="The board floating on its own in an alternate dimension">Dimension</button>
     <button id="worldSea" aria-pressed="false" title="The board floating underwater, under rippling sunlight">Sea</button>
     <button id="worldWoods" aria-pressed="false" title="The board floating in sunlit woods (a real 360 photo)">Woods</button>
+    <button id="worldPlains" aria-pressed="false" title="The board floating over an open meadow under a summer sky (a real 360 photo)">Plains</button>
   </div>
 
   <h2>Record</h2>
@@ -267,7 +268,7 @@ details.more>.crowns{margin:6px 0 10px}
     <p class="hint">Click a piece, then a highlighted square. Drag: turn the view (right-drag off the board too). Scroll or pinch: zoom. Right-drag on the board: arrow (Shift red, Alt blue, both green). Right-click: circle. Arrows stay with their move.</p>
     <p class="hint">Keys: ←/→ step, Space play, Esc stops a take.</p>
   </details>
-  <p class="hint credit">Pieces: <a href="https://polyhaven.com/a/chess_set" target="_blank" rel="noopener">Chess Set</a> by Riley Queen, Poly Haven (CC0). Fish: <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/BarramundiFish" target="_blank" rel="noopener">Barramundi Fish</a> by Microsoft (CC0). Woods: <a href="https://polyhaven.com/a/je_gray_02" target="_blank" rel="noopener">a 360 photo</a> from Poly Haven (CC0). Openings: <a href="https://github.com/lichess-org/chess-openings" target="_blank" rel="noopener">Lichess chess-openings</a> (CC0). Grades: <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener">Stockfish.js 19</a> (GPL-3.0). Piece sounds: <a href="https://kenney.nl/assets/impact-sounds" target="_blank" rel="noopener">Kenney Impact Sounds</a>, a <a href="https://freesound.org/people/JJTaynos/sounds/733927/" target="_blank" rel="noopener">Chess Pieces Move (Close)</a> by JJTaynos (both CC0).</p>
+  <p class="hint credit">Pieces: <a href="https://polyhaven.com/a/chess_set" target="_blank" rel="noopener">Chess Set</a> by Riley Queen, Poly Haven (CC0). Fish: <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/BarramundiFish" target="_blank" rel="noopener">Barramundi Fish</a> by Microsoft (CC0). Woods and plains: 360 photos (<a href="https://polyhaven.com/a/je_gray_02" target="_blank" rel="noopener">woods</a>, <a href="https://polyhaven.com/a/horn-koppe_spring" target="_blank" rel="noopener">plains</a>) from Poly Haven (CC0). Openings: <a href="https://github.com/lichess-org/chess-openings" target="_blank" rel="noopener">Lichess chess-openings</a> (CC0). Grades: <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener">Stockfish.js 19</a> (GPL-3.0). Piece sounds: <a href="https://kenney.nl/assets/impact-sounds" target="_blank" rel="noopener">Kenney Impact Sounds</a>, a <a href="https://freesound.org/people/JJTaynos/sounds/733927/" target="_blank" rel="noopener">Chess Pieces Move (Close)</a> by JJTaynos (both CC0).</p>
 </aside>
   <aside id="presetPanel" hidden aria-label="Preset videos">
     <h2>Preset videos</h2>
@@ -2670,7 +2671,9 @@ const WORLD={room:{fog:[0x000000,32,80],hemiGround:0x2a1c12,rim:[0xbfd4ff,.9]},
      height: how high above the ground the photo was taken, in scene units (about 5 cm each: the board is a real board's size);
      patch: where a sharp stretch of the photo's own ground lies (photo coordinates, scene units), laid under the board over the smeared spot below the camera */
   woods:{photo:{file:'worlds/woods.jpg',view:.55,sunU:.6,sunEl:20,height:34,patch:[-28.2,-10.3]},fog:[0xb9c9a8,250,900],hemiSky:0xd5e8ff,hemiGround:0x55632f,
-    rim:[0xffe2b0,.6],sun:[0xffefd2,2.6],warm:[0xffd090,0],envK:.9,fish:false}}; // fish:false: a world with no fish in it (the moves glide on their own)
+    rim:[0xffe2b0,.6],sun:[0xffefd2,2.6],warm:[0xffd090,0],envK:.9,fish:false},
+  plains:{photo:{file:'worlds/plains.jpg',view:.28,sunU:.6,sunEl:61,height:34,patch:[23,19.3]},fog:[0xc4d6ea,300,1000],hemiSky:0xdcebff,hemiGround:0x6b6a3a,
+    rim:[0xfff0d8,.5],sun:[0xfff6e6,3],warm:[0xffd090,0],envK:1,fish:false}}; // fish:false: a world with no fish in it (the moves glide on their own)
 let world='room';
 const built={}; // world -> its group of scenery, made the first time the world is chosen; hidden, not thrown away, when another is
 const SKY_FRAG=`
@@ -2897,8 +2900,8 @@ function buildPhoto(C,key){const P=C.photo,root=new THREE.Group();root.visible=f
 function updateWorld(dt,t){built[world]?.userData.update?.(dt,t)}
 // a world's scenery: its builder, run once. A builder returns its root group (added to the scene, hidden) and may set
 // root.userData.update(dt,t) for each frame it is shown and root.userData.env (an environment map lighting everything while it is)
-const BUILD={dim:buildDimension,sea:buildSea,woods:buildPhoto};
-const WORLD_BTN={room:'worldRoom',dim:'worldDim',sea:'worldSea',woods:'worldWoods'};
+const BUILD={dim:buildDimension,sea:buildSea,woods:buildPhoto,plains:buildPhoto};
+const WORLD_BTN={room:'worldRoom',dim:'worldDim',sea:'worldSea',woods:'worldWoods',plains:'worldPlains'};
 const env0={map:scene.environment,k:scene.environmentIntensity},sunAt0=sun.position.clone();
 function setWorld(k){world=k in WORLD?k:'room';const C={...LIGHT0,...WORLD[world]},float=world!=='room';
   if(BUILD[world]&&!built[world])built[world]=BUILD[world](C,world);for(const[w,r]of Object.entries(built))r.visible=w===world;
