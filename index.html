@@ -110,6 +110,11 @@ body.rec .fig[data-frame="16:9"]{width:min(100vw,calc(100vh*16/9));height:auto}
 #moves li:nth-child(odd){background:light-dark(#f3ece2,#2a2019)}
 #moves span:first-child{color:var(--mute)}
 #moves .empty{display:block;color:var(--mute)}
+#moves .mks{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px;padding:3px 0 1px 2.2em} /* the arrows and circles drawn between moves, one chip each in its brush colour */
+#moves .mkc{font:inherit;font-size:.8em;line-height:1.5;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);border:1px solid color-mix(in srgb,var(--c) 55%,transparent);border-radius:5px;padding:0 6px;cursor:pointer}
+#moves .mkc b{font-weight:700;margin:0 2px}
+#moves .mkc:hover{border-color:var(--c)}
+#moves .mkc.on{background:var(--c);color:#111}
 .hint{font-size:13px;color:var(--mute);margin:10px 0 0}
 aside[hidden]{display:none}
 #presetPanel>*{flex-shrink:0} /* the panel scrolls; its parts keep their height */
@@ -1061,7 +1066,11 @@ function ui(){gradeLine(); // starts grading a changed line (returns at once whe
   if(!line.length)ol.innerHTML='<li class="empty">No moves yet</li>';
   else{const cells=line.map((x,i)=>`<span data-p="${i}" class="${i<ply?'':'ahead'}${i===ply-1?' cur':''}">${x.san}${gradeIcon(i)}</span>`);
     if(lineStart.turn==='b')cells.unshift('<span>…</span>');
-    let h='';for(let i=0;i<cells.length;i+=2)h+=`<li><span>${lineStart.fm+i/2}.</span>${cells[i]}${cells[i+1]||'<span></span>'}</li>`;ol.innerHTML=h;
+    const off=lineStart.turn==='b'?1:0;
+    const chips=j=>{const p=j-off+1;if(p<1||p>line.length)return'';const a=arrowsAt(p); // the arrows and circles drawn once this move has landed; a click shows that step
+      return marksAt(p).map(mk=>{const k=isArrow(mk)?a.indexOf(mk)+1:0,on=p===ply&&(k?k===beat:true);
+        return`<button type="button" class="mkc${on?' on':''}" data-p="${p-1}" data-b="${k}" style="--c:${BRUSH_CSS[mk.c]}">${k?`${sqName(mk.from)}<b>→</b>${sqName(mk.to)}`:`<b>◯</b>${sqName(mk.from)}`}</button>`}).join('')};
+    let h='';for(let i=0;i<cells.length;i+=2){const m=chips(i)+chips(i+1);h+=`<li><span>${lineStart.fm+i/2}.</span>${cells[i]}${cells[i+1]||'<span></span>'}${m?`<div class="mks">${m}</div>`:''}</li>`}ol.innerHTML=h;
     const cur=ol.querySelector('.cur');if(cur)cur.scrollIntoView({block:'nearest'});else ol.scrollTop=0}
   for(const[id,dis]of[['navStart',!ply&&!beat],['navBack',!ply&&!beat],['navFwd',atEnd()],['navEnd',atEnd()]])$(id).disabled=dis;
   const caps={w:[],b:[]};history.forEach(h=>{if(h.cap)caps[color(h.cap)].push(GLYPH[h.cap.t])});
@@ -2035,7 +2044,7 @@ function playLine(onDone){
   playing.t=setTimeout(tick,250);return true;
 }
 $('play').onclick=()=>{if(recArmed&&!rec){startRec(true,atEnd()?0:ply);return}if(playing){stopPlay();return}if(atEnd())goTo(0);playLine()};
-$('moves').onclick=e=>{const sp=e.target.closest('[data-p]');if(sp)goTo(+sp.dataset.p+1)};
+$('moves').onclick=e=>{const sp=e.target.closest('[data-p]');if(sp)goTo(+sp.dataset.p+1,+(sp.dataset.b||0))};
 addEventListener('keydown',e=>{const tag=e.target.tagName;if(rec||ed||e.ctrlKey||e.metaKey||e.altKey||/^(INPUT|TEXTAREA|SELECT)$/.test(tag)||(e.key===' '&&(tag==='BUTTON'||tag==='SUMMARY')))return; // Space on a button or a section header does its own thing
   if(e.key==='ArrowLeft'){back();e.preventDefault()}else if(e.key==='ArrowRight'){$('navFwd').click();e.preventDefault()}
   else if(e.key===' '){$('play').click();e.preventDefault()}});
