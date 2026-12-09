@@ -2473,8 +2473,9 @@ function gradeMove(i,P,E0,E1){
   const mateSac=best.mate>0&&isBest&&!(second?.mate>0&&second.mate<=best.mate);
   if((g==='best'||g==='excellent')&&!over&&wpPlayed>=B.after&&(wpBest<B.before||mateSac)&&sacrifice(s,n,x.m,mover)>=B.sac){base=g;g='brilliant'}
   else if(g==='best'&&isBest&&second&&wpBest-winP(second)>=GRADE.great.gap&&winP(second)<GRADE.great.below&&!recapture)g='great';
-  // a move of a named line is Book, unless it gives a lot away: some named lines are named for the blunder (Fool's Mate's 2.g4)
-  if(!startFEN&&inBook(i)&&!BOOK_BAD.has(g))return{g:'book'};
+  // a move of a named line is Book, unless it gives a lot away (some named lines are named for the blunder: Fool's Mate's 2.g4)
+  // or it mates: the punchline of a trap shows its real grade, not Book (user, 2026-12-09)
+  if(!startFEN&&inBook(i)&&!BOOK_BAD.has(g)&&!(over&&inCheck(n)))return{g:'book'};
   return{g,base,before:wpBest,after:wpPlayed,best:best.pv[0]}}
 // what a move shows: a !! written in the loaded line makes it brilliant whatever the engine says
 function gradeAt(i){const x=line[i];if(!x)return null;if(x.userBril===true)return'brilliant';const g=x.grade?.g||null;return x.userBril===false&&g==='brilliant'?x.grade.base||'best':g}
