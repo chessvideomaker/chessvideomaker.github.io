@@ -261,7 +261,7 @@ details.more>.crowns{margin:6px 0 10px}
     <p class="hint">Click a piece, then a highlighted square. Drag: turn the view (right-drag off the board too). Scroll or pinch: zoom. Right-drag on the board: arrow (Shift red, Alt blue, both green). Right-click: circle. Arrows stay with their move.</p>
     <p class="hint">Keys: ←/→ step, Space play, Esc stops a take.</p>
   </details>
-  <p class="hint credit">Hooded figure: <a href="https://sketchfab.com/3d-models/pbr-shadowkin-mage-rigged-7aab96637055455297d158584b1602cd" target="_blank" rel="noopener">PBR Shadowkin Mage (Rigged)</a> by Ferocious Industries, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Changed: seated and posed, textures compressed, painted black. Pieces: <a href="https://polyhaven.com/a/chess_set" target="_blank" rel="noopener">Chess Set</a> by Riley Queen, Poly Haven (CC0). Openings: <a href="https://github.com/lichess-org/chess-openings" target="_blank" rel="noopener">Lichess chess-openings</a> (CC0). Grades: <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener">Stockfish.js 19</a> (GPL-3.0). Piece sounds: <a href="https://kenney.nl/assets/impact-sounds" target="_blank" rel="noopener">Kenney Impact Sounds</a> (CC0).</p>
+  <p class="hint credit">Hooded figure: <a href="https://sketchfab.com/3d-models/pbr-shadowkin-mage-rigged-7aab96637055455297d158584b1602cd" target="_blank" rel="noopener">PBR Shadowkin Mage (Rigged)</a> by Ferocious Industries, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Changed: seated and posed, textures compressed, painted black. Pieces: <a href="https://polyhaven.com/a/chess_set" target="_blank" rel="noopener">Chess Set</a> by Riley Queen, Poly Haven (CC0). Openings: <a href="https://github.com/lichess-org/chess-openings" target="_blank" rel="noopener">Lichess chess-openings</a> (CC0). Grades: <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener">Stockfish.js 19</a> (GPL-3.0). Piece sounds: <a href="https://kenney.nl/assets/impact-sounds" target="_blank" rel="noopener">Kenney Impact Sounds</a>, <a href="https://freesound.org/people/IENBA/sounds/755250/" target="_blank" rel="noopener">Chess Pieces Drop</a> by IENBA (both CC0).</p>
 </aside>
   <aside id="presetPanel" hidden aria-label="Preset videos">
     <h2>Preset videos</h2>
@@ -1172,7 +1172,7 @@ function fishSmack(x){fishJump={t:0,x:Math.max(-3,Math.min(3,x)),hit:false}}
 const SND={vol:.8,on:true};let actx=null,sndOut=null,sndRec=null;
 function snd(){ // the audio graph, made on first use; the browser only lets it play after a click or a key, and every take starts with one
   if(!sndOut){try{actx=new AudioContext();sndOut=actx.createGain();sndOut.gain.value=SND.on?SND.vol:0;sndOut.connect(actx.destination);
-    sndRec=actx.createMediaStreamDestination();sndOut.connect(sndRec);loadWood(actx)}catch{return null}}
+    sndRec=actx.createMediaStreamDestination();sndOut.connect(sndRec);loadWood(actx);loadCaptures(actx)}catch{return null}}
   if(actx.state==='suspended')actx.resume().catch(()=>{});return actx}
 for(const ev of['pointerdown','keydown'])addEventListener(ev,()=>snd(),{once:true,capture:true}); // Safari only lets sound start inside a click or a key
 function noiseHit(c,t,dur,type,freq,q,gain){ // a burst of noise that dies away, through one filter
@@ -1202,17 +1202,24 @@ function woodHit(c,t,{pitch=1,weight=1,gain=1}={}){
   for(const[f,d,l]of WOOD_MODES){const o=c.createOscillator(),g=c.createGain(),fq=jit(f*pitch,.05);o.frequency.value=fq;
     g.gain.setValueAtTime(l*gain*.6,t);g.gain.exponentialRampToValueAtTime(.0004,t+jit(d,.15));o.connect(g).connect(sndOut);o.start(t);o.stop(t+d*1.3+.02)}
   noiseHit(c,t,.03,'lowpass',320,.7,.7*weight*gain)}                                  // the felt base
-// the crunch of a capture, like a bite into an apple: one bright crack, then a quick spray of crisp, high grains that thin out.
-// All of it sits above 1.5 kHz: nothing low and wet
-function crunch(c,t){
-  noiseHit(c,t,.007,'bandpass',4200,1.1,1);
-  const grains=12+Math.floor(Math.random()*5);
-  for(let i=0;i<grains;i++){const u=i/grains,at=t+.005+.13*u*u+Math.random()*.01; // denser at the start
-    noiseHit(c,at,.002+Math.random()*.004,'bandpass',2800+Math.random()*4500,1.5+Math.random()*2,(1-u*.7)*(.4+Math.random()*.45))}
-  noiseHit(c,t+.003,.035,'highpass',1500,.7,.3)}                                        // the fibrous tear under the grains
+/* a capture: real wooden chess pieces (IENBA's "Chess Pieces Drop" on Freesound, CC0; sounds/CREDITS.txt), four hits each with the
+   rattle that follows, cut as they load to start right at the hit, keep CAPTURE.len seconds, fade out and come up to the same level */
+const CAPTURE={takes:4,buf:[],len:.45,fade:.1,start:.5,gain:.8}; /* start: cut at the first sample this loud (share of the peak), so a faint tick before the clack never delays it */
+function loadCaptures(c){for(let i=0;i<CAPTURE.takes;i++)fetch(`sounds/capture-${i}.mp3`).then(r=>r.ok?r.arrayBuffer():Promise.reject(r.status))
+  .then(a=>c.decodeAudioData(a)).then(b=>{CAPTURE.buf[i]=cutTake(c,b,CAPTURE)}).catch(()=>{})}
+function cutTake(c,b,{start,len:secs,fade:fs}){const sr=b.sampleRate,n=b.length,m=new Float32Array(n);
+  for(let ch=0;ch<b.numberOfChannels;ch++){const d=b.getChannelData(ch);for(let i=0;i<n;i++)m[i]+=d[i]/b.numberOfChannels}
+  let pk=0;for(const v of m)pk=Math.max(pk,Math.abs(v));if(!pk)return null;
+  let i0=0;while(i0<n&&Math.abs(m[i0])<pk*start)i0++;i0=Math.max(0,i0-Math.round(sr*.003));
+  const len=Math.min(n-i0,Math.round(sr*secs)),fade=Math.round(sr*fs),out=c.createBuffer(1,len,sr),o=out.getChannelData(0);
+  for(let i=0;i<len;i++)o[i]=m[i0+i]/pk*(i>len-fade?(len-i)/fade:1);
+  return out}
+function captureTake(c,t){const list=CAPTURE.buf.filter(Boolean);if(!list.length)return false;
+  const src=c.createBufferSource(),g=c.createGain();src.buffer=list[Math.random()*list.length|0];src.playbackRate.value=jit(1,.03);g.gain.value=CAPTURE.gain;
+  src.connect(g).connect(sndOut);src.start(t);return true}
 const CUES={
   clack:(c,t)=>woodTake(c,t,'light')||woodHit(c,t,{pitch:jit(1,.04)}),                                                                    // a piece set down
-  knock:(c,t)=>{woodTake(c,t,'light',{rate:1.04})||woodHit(c,t,{pitch:1.05});crunch(c,t+.008)},                                       // a capture
+  knock:(c,t)=>captureTake(c,t)||woodTake(c,t,'heavy')||woodHit(c,t,{pitch:.85,weight:1.4}),                                       // a capture
   check:(c,t)=>{tone(c,t,{f0:1320,dur:.5,gain:.16,type:'triangle'});tone(c,t+.09,{f0:1760,dur:.45,gain:.11,type:'triangle'})},
   mate:(c,t)=>{woodTake(c,t,'light',{gain:.8})||woodHit(c,t,{pitch:.8,gain:.7});woodTake(c,t+.11,'heavy')||woodHit(c,t+.11,{pitch:.7,weight:1.6,gain:.9});noiseHit(c,t+.2,.09,'bandpass',900,1,.35); // the king tips, hits, rolls
     const b=t+.24;tone(c,b,{f0:72,f1:34,dur:1.6,gain:.95,attack:.008});noiseHit(c,b,.7,'lowpass',380,.7,.9);           // a deep boom
