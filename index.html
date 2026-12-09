@@ -1235,20 +1235,45 @@ function slapSound(){ // a short wet thud: filtered noise plus a low knock
     og.gain.setValueAtTime(.5,n);og.gain.exponentialRampToValueAtTime(.001,n+.18);o.connect(og).connect(sndOut);o.start(n);o.stop(n+.2)}catch{}}
 const fS=new THREE.Vector3(),fsm=x=>x<=0?0:x>=1?1:x*x*(3-2*x);
 let shake=0,jolt=0;
+/* in the dimension there is no table to land on, so it slaps the board's near side instead: it darts in beside the edge, side-on with
+   its tail cocked away (yaw: wind), whips the tail into the board at IMPACT (yaw: whip), wiggles against it and swims back to its loop.
+   The board takes the hit: it is shoved back along z and springs home (NUDGE), its pieces, arrows and cards with it */
+const SLAP={stage:TD/2+.6,touch:.55,y:-.2,wind:-.75,whip:.4,whipFrom:.7,margin:1.2},NUDGE={amp:.16,freq:17,decay:6.5,t:Infinity},slapQ=new THREE.Quaternion(),_yUp=new THREE.Vector3(0,1,0);
+let nudge=0;
+// from a to b around the board, never through it: turn around the middle while the distance and height blend, and keep outside the old
+// table's footprint (the board, its cards and emblems) plus SLAP.margin all the way
+const _st=new THREE.Vector3();
+function aroundBoard(a,b,u,out){const ta=Math.atan2(a.z,a.x);let dt=Math.atan2(b.z,b.x)-ta;dt-=Math.PI*2*Math.round(dt/(Math.PI*2));
+  const th=ta+dt*u,c=Math.abs(Math.cos(th)),s=Math.abs(Math.sin(th)),clear=Math.min(c?TW/2/c:Infinity,s?TD/2/s:Infinity)+SLAP.margin;
+  const r=Math.max(clear,THREE.MathUtils.lerp(Math.hypot(a.x,a.z),Math.hypot(b.x,b.z),u));
+  return out.set(r*Math.cos(th),THREE.MathUtils.lerp(a.y,b.y,u),r*Math.sin(th))}
+function sideSlap(J,T,R){ // returns the turn toward the slap pose (0 = swimming, 1 = slapping); sets the fish's position and slapQ
+  const yaw=(a)=>slapQ.setFromAxisAngle(_yUp,a),edge=FW/2;
+  if(T<.15){fish.position.copy(R);yaw(SLAP.wind);return 0}
+  _st.set(J.x,SLAP.y,SLAP.stage);fS.set(J.x,SLAP.y,edge+SLAP.touch); // where it lines up (outside everything), and where it hits
+  if(T<FISH.IMPACT){const u=(T-.15)/(FISH.IMPACT-.15),w=fsm((u-SLAP.whipFrom)/(1-SLAP.whipFrom)); // swing round to line up, then lunge and whip
+    if(u<SLAP.whipFrom)aroundBoard(R,_st,fsm(u/SLAP.whipFrom),fish.position);else fish.position.lerpVectors(_st,fS,w);
+    yaw(SLAP.wind+(SLAP.whip-SLAP.wind)*w);return fsm(Math.min(1,u*1.4))}
+  if(T<.85){fish.position.copy(fS);yaw(SLAP.whip-Math.sin((T-FISH.IMPACT)*30)*.12*(1-(T-FISH.IMPACT)/(.85-FISH.IMPACT)));return 1}
+  const v=Math.min(1,(T-.85)/(FISH.END-.85)),e=fsm(v),back=.25; // back off the way it came in, then round to its loop
+  if(v<back)fish.position.lerpVectors(fS,_st,fsm(v/back));else aroundBoard(_st,R,fsm((v-back)/(1-back)),fish.position);
+  yaw(SLAP.whip*(1-e)+SLAP.wind*e);return 1-e}
 function updateFish(dt,t){
   const swim=world==='dim',R=swim?swimPose(t):FISH.rest,qBase=swim?swimQ:FISH.qRest;let f=0,squash=0,wag=swim?Math.sin(t*6)*.28:Math.sin(t*2.1)*.12;
   // every so often, lying on the floor, it gives a little flop
   const fp=(t%7)/7,flop=!swim&&fp>.86?Math.sin((fp-.86)/.14*Math.PI*3):0;
   fish.position.copy(R);fish.position.y+=Math.max(0,flop)*.35;wag+=flop*.5;
   if(fishJump){const J=fishJump;J.t+=reduce?FISH.END:dt;const T=J.t;
-    fS.set(J.x,tableY+.4,swim?FW/2+.35:TD/2-.4);fish.position.copy(R); // the table's near edge; in the dimension (no table) the board's
+    if(swim){f=sideSlap(J,T,R);wag=T<FISH.IMPACT?Math.sin(t*26)*.3:T<.85?Math.sin(T*44)*.55*(1-(T-FISH.IMPACT)/(.85-FISH.IMPACT)):Math.sin(t*14)*.3;
+      if(T<.15)squash=Math.sin(Math.PI*T/.15)*.1}
+    else{fS.set(J.x,tableY+.4,TD/2-.4);fish.position.copy(R);
     if(T<.15){const c=T/.15;squash=Math.sin(Math.PI*c)*.12}
     else if(T<FISH.IMPACT){const u=(T-.15)/(FISH.IMPACT-.15),e=u*u;fish.position.lerpVectors(R,fS,e);fish.position.y+=Math.sin(Math.PI*Math.min(1,u*1.15))*4;f=fsm(u*1.1);wag=Math.sin(t*30)*.35}
     else if(T<.85){const k=(T-FISH.IMPACT)/(.85-FISH.IMPACT);fish.position.copy(fS);f=1;squash=Math.max(0,.25-k*.6);wag=Math.sin(T*40)*.6*(1-k)}
-    else{const v=Math.min(1,(T-.85)/(FISH.END-.85)),e=fsm(v);fish.position.lerpVectors(fS,R,e);fish.position.y+=Math.sin(Math.PI*v)*3.2;f=1-e;wag=Math.sin(t*22)*.3}
-    if(!J.hit&&T>=FISH.IMPACT){J.hit=true;if(!reduce)shake=1;slapSound();if(landing?.capMesh){landing.capMesh.visible=false;cue('knock')}}
+    else{const v=Math.min(1,(T-.85)/(FISH.END-.85)),e=fsm(v);fish.position.lerpVectors(fS,R,e);fish.position.y+=Math.sin(Math.PI*v)*3.2;f=1-e;wag=Math.sin(t*22)*.3}}
+    if(!J.hit&&T>=FISH.IMPACT){J.hit=true;if(!reduce){shake=swim?.45:1;if(swim)NUDGE.t=0}slapSound();if(landing?.capMesh){landing.capMesh.visible=false;cue('knock')}}
     if(T>=FISH.END){fishJump=null;land()}}
-  fish.quaternion.slerpQuaternions(qBase,FISH.qSlap,f);
+  fish.quaternion.slerpQuaternions(qBase,swim?slapQ:FISH.qSlap,f);
   fish.scale.set(1+squash*.6,1-squash,1+squash*.6); // squash across the body when it lands
   fish.userData.tail.rotation.y=wag;
   shake=Math.max(0,shake-dt*5);
@@ -1256,6 +1281,10 @@ function updateFish(dt,t){
   // resting pieces move by the jolt's change, so a piece's own height (a toppled king lying on its side) is kept
   const jy=Math.abs(Math.sin(t*60))*.06*shake*shake,dj=jy-jolt;jolt=jy;table.position.y=board.position.y=markGroup.position.y=jy;
   if(dj)for(const g of meshes.values())if(!g.userData.anim)g.position.y+=dj;
+  // the slap's shove: back along z and spring home; resting pieces move by its change, like the jolt
+  NUDGE.t+=dt;const nz=NUDGE.t<2?-NUDGE.amp*Math.sin(NUDGE.t*NUDGE.freq)*Math.exp(-NUDGE.t*NUDGE.decay):0,dn=nz-nudge;nudge=nz;
+  table.position.z=board.position.z=markGroup.position.z=nz;
+  if(dn)for(const g of meshes.values())if(!g.userData.anim)g.position.z+=dn;
 }
 
 /* ---------- the hooded player: a faceless figure in a worn ochre cloak, seated in the chair, moving White's and Black's pieces by hand ---------- */
