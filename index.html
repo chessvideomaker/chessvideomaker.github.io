@@ -217,8 +217,9 @@ details.more>.crowns,details.more>.track{margin:6px 0 10px}
     <label for="frame">Frame <select id="frame"><option value="full">Fill</option><option value="sh">9:16 Shorts</option><option value="wide">16:9</option><option value="sq">1:1</option></select></label>
     <label for="autoCam">Camera <select id="autoCam"><option value="0">Hold shot</option><option value="1">Auto cuts</option><option value="2">Camera track</option></select></label>
     <label for="speed">Pace <select id="speed"><option value="1.1">Fast</option><option value="2" selected>Normal</option><option value="3.2">Slow</option></select></label>
-    <button id="recBtn" title="The controls hide; each take fades up from black and plays the line from move 1. Esc stops.">● Record</button>
-    <p id="recMsg" aria-live="polite">Start OBS first. Esc stops.</p>
+    <label for="recOut">Output <select id="recOut"><option value="file">Video file</option><option value="screen">Screen (OBS)</option></select></label>
+    <button id="recBtn" title="The controls hide and the take fades up from black and plays the line from move 1. Esc stops.">● Record</button>
+    <p id="recMsg" aria-live="polite"></p>
   </div>
 
   <details class="more" id="timingBox">
@@ -1782,7 +1783,7 @@ function setFlat(on){flat=on;b2.hidden=!on;renderer.domElement.style.visibility=
 $('flat').onclick=()=>setFlat(!flat);
 
 /* ---------- record mode: clean frame, fade in from black, play the line, hold, fade out, loop ---------- */
-let rec=null,frame='full';
+let rec=null,frame='full',vid=null;
 const FRAMES={full:'',sh:'9:16',wide:'16:9',sq:'1:1'};
 function setFrame(k){frame=k;fig.dataset.frame=FRAMES[k];requestAnimationFrame(()=>{resize();placeCam(false)})}
 $('frame').onchange=e=>setFrame(e.target.value);
@@ -1803,7 +1804,7 @@ async function take(){
   await wait(+$('hold').value*1000);if(rec!==R)return;
   fadeTo(true,500);await wait(700);if(rec!==R)return;
   if(R.track){track.play=null}
-  if($('loop').value==='1')take();else stopRec();
+  if($('loop').value==='1'&&!vid)take();else stopRec(true); // a video file is one take
 }
 function camCutOnce(k){const c=camCut;camCut=true;setShot(k);camCut=c}
 // with auto camera the shot changes every second move
@@ -1811,17 +1812,69 @@ function autoCam(){if(!rec||!rec.auto)return;if(ply%2===1&&ply>1){const A=autoSh
 async function startRec(){
   if(!line.length){$('recMsg').textContent='Load or play a line first.';return}
   const useTrack=$('autoCam').value==='2';if(useTrack&&!track.keys.length){$('recMsg').textContent='Add camera keys first, or pick another camera.';return}
-  setFly(false);
+  const toFile=$('recOut').value==='file';
+  if(toFile&&!videoType()){$('recMsg').textContent='This browser cannot save video. Use Chrome or Edge, or pick Screen (OBS).';return}
+  setFly(false);if(toFile&&flat)setFlat(false);
   rec={timer:0,auto:$('autoCam').value==='1',track:useTrack,cam:0};document.body.classList.add('rec');sel=-1;targets=[];
-  try{await document.documentElement.requestFullscreen?.({navigationUI:'hide'})}catch{}
-  requestAnimationFrame(()=>{resize();if(!rec?.track)placeCam(false)});take();
+  if(!toFile)try{await document.documentElement.requestFullscreen?.({navigationUI:'hide'})}catch{}
+  await new Promise(requestAnimationFrame);if(!rec)return; // the clean layout is in place
+  if(toFile)startVideo();
+  resize();if(!rec.track)placeCam(false);take();
 }
-function stopRec(){
+function stopRec(done,why){
   if(!rec)return;clearTimeout(rec.timer);rec=null;stopPlay();stopTrack();
+  if(vid)endVideo(done,why);
   document.body.classList.remove('rec');fadeTo(false,0);capEl.hidden=true;
   if(document.fullscreenElement)document.exitFullscreen?.().catch(()=>{});
   requestAnimationFrame(resize);
 }
+
+/* saving a take as a video file: while it plays the view renders at the video's size (1080x1920 for Shorts), and every frame is copied
+   with the title and the fade onto a canvas that MediaRecorder encodes: MP4 (H.264) where the browser can, else WebM. It records in real
+   time, so the tab must stay in front */
+const VIDEO_SIZE={sh:[1080,1920],wide:[1920,1080],sq:[1080,1080]},VIDEO_SHORT=1080,VIDEO_BITRATE=20e6,VIDEO_FPS=60;
+const VIDEO_TYPES=['video/mp4;codecs=avc1.640034','video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm'];
+const videoType=()=>window.MediaRecorder&&VIDEO_TYPES.find(t=>MediaRecorder.isTypeSupported(t));
+const even=n=>Math.round(n/2)*2;
+function videoSize(){if(VIDEO_SIZE[frame])return VIDEO_SIZE[frame];
+  const a=fig.clientWidth/fig.clientHeight;return a>=1?[even(VIDEO_SHORT*a),VIDEO_SHORT]:[VIDEO_SHORT,even(VIDEO_SHORT/a)]} // Fill: the window's shape
+function startVideo(){
+  const[w,h]=videoSize(),type=videoType(),cv=mkCv(w,h),ctx=cv.getContext('2d',{alpha:false});
+  ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);
+  const mr=new MediaRecorder(cv.captureStream(VIDEO_FPS),{mimeType:type,videoBitsPerSecond:VIDEO_BITRATE}),chunks=[];
+  mr.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+  vid={w,h,cv,ctx,mr,chunks,type};mr.start(1000);
+  $('recMsg').textContent=`Recording ${w}×${h}. Keep this tab in front. Esc cancels.`;
+}
+function videoFrame(){
+  const{ctx,w,h}=vid;ctx.drawImage(renderer.domElement,0,0,w,h);
+  const text=capEl.hidden?'':capEl.textContent;
+  if(text){ // the on-screen title, drawn as #caption lays it out, scaled to the video
+    const fw=fig.clientWidth,fh=fig.clientHeight,k=w/fw,fs=Math.min(64,Math.max(20,.055*Math.min(fw,fh)))*k;
+    ctx.save();ctx.font=`800 ${fs}px "Libre Franklin",sans-serif`;ctx.fillStyle='#fff4e0';ctx.textAlign='center';ctx.textBaseline='top';
+    ctx.shadowColor='rgba(0,0,0,.8)';ctx.shadowBlur=12*k;ctx.shadowOffsetY=2*k;
+    wrapText(ctx,text,w*.88).forEach((l,i)=>ctx.fillText(l,w/2,h*.07+i*fs*1.1));ctx.restore()}
+  const f=+getComputedStyle(fadeEl).opacity;
+  if(f>0){ctx.globalAlpha=f;ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);ctx.globalAlpha=1}
+}
+function wrapText(ctx,text,max){const out=[];let cur='';
+  for(const word of text.split(/\s+/)){const t=cur?cur+' '+word:word;if(cur&&ctx.measureText(t).width>max){out.push(cur);cur=word}else cur=t}
+  if(cur)out.push(cur);return out}
+function endVideo(save,why){
+  const{mr,chunks,type}=vid;vid=null;
+  mr.onstop=()=>{
+    if(!save){$('recMsg').textContent=why||'Cancelled. Nothing was saved.';return}
+    const ext=type.startsWith('video/mp4')?'mp4':'webm',name=(($('recTitle').value.trim()||openingNow()?.name||'chessvideomaker')
+      .normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'chessvideomaker')+'.'+ext;
+    const url=URL.createObjectURL(new Blob(chunks,{type:type.split(';')[0]}));
+    Object.assign(document.createElement('a'),{href:url,download:name}).click();setTimeout(()=>URL.revokeObjectURL(url),60000);
+    $('recMsg').textContent=`Saved ${name} to your downloads.`};
+  mr.stop();
+}
+const recHint=()=>{$('recMsg').textContent=$('recOut').value==='file'?'Saves a video file when the take ends. Esc cancels.':'Start OBS first. Esc stops.'};
+$('recOut').value=lsGet('chess3d-recout')==='screen'?'screen':'file';recHint();
+$('recOut').onchange=e=>{lsSet('chess3d-recout',e.target.value);recHint()};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&vid)stopRec(false,'Stopped, nothing saved: a video only records while its tab is in front.')});
 $('recBtn').onclick=startRec;
 addEventListener('keydown',e=>{if(e.key==='Escape'&&rec)stopRec()});
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&rec)stopRec()});
@@ -2454,7 +2507,8 @@ document.querySelectorAll('details.more[id]').forEach(d=>{try{d.open=localStorag
   d.addEventListener('toggle',()=>{lsSet('chess3d-open-'+d.id,d.open?'1':'0')})});
 
 /* ---------- loop ---------- */
-const resize=()=>{const w=fig.clientWidth,h=fig.clientHeight;renderer.setSize(w,h,false);b2.style.width=b2.style.height=Math.floor(Math.min(w,h)*.94)+'px';
+const resize=()=>{const fw=fig.clientWidth,fh=fig.clientHeight,[w,h]=vid?[vid.w,vid.h]:[fw,fh]; // a video renders at its own size, scaled to fit on screen
+  renderer.setPixelRatio(vid?1:Math.min(devicePixelRatio,2));renderer.setSize(w,h,false);b2.style.width=b2.style.height=Math.floor(Math.min(fw,fh)*.94)+'px';
   if(composer){composer.setPixelRatio(renderer.getPixelRatio());composer.setSize(w,h)}
   camera.aspect=w/h;if(!track.play)camera.fov=VIEWS[view].fov+(w<h?15:0);camera.updateProjectionMatrix()};
 const ro=new ResizeObserver(resize);ro.observe(fig);resize();
@@ -2475,6 +2529,7 @@ renderer.setAnimationLoop(()=>{
   updateFocus(dt);
   if(track.play)updateTrack(dt);else if(fly.on)updateFly(dt);else controls.update();
   if(flat){}else if(composer&&hd)composer.render();else{renderer.render(scene,camera);renderer.autoClear=false;renderer.render(overlay,camera);renderer.autoClear=true}
+  if(vid)videoFrame();
 });
 $('loading').remove();
 newGame();
