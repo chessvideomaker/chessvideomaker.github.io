@@ -361,7 +361,7 @@ details.more>.crowns{margin:6px 0 10px}
       <section class="veSec crowns" aria-labelledby="veExH">
         <h3 id="veExH">Export</h3>
         <label for="veName">File name <input id="veName" type="text" spellcheck="false" autocomplete="off"></label>
-        <label for="vidSize">Size <select id="vidSize" title="Small: shrunk to fit Discord's free 10 MB upload limit. Normal: full quality, for YouTube"><option value="discord">Small (Discord, under 10 MB)</option><option value="full">Normal (full quality)</option></select></label>
+        <label for="vidSize">Size <select id="vidSize" title="Small: 720p, shrunk to fit Discord's free 10 MB upload limit. Normal: full quality, for YouTube"><option value="discord">Small (Discord: 720p, under 10 MB)</option><option value="full">Normal (full quality)</option></select></label>
       </section>
       <div class="veGo" id="veGo"><button id="veDiscard" type="button">Discard</button><button id="veSave" type="button" class="primary">Save video</button></div>
       <div class="veGo" id="veAsk" role="group" aria-labelledby="veAskQ" hidden><p id="veAskQ">Throw this take away? It cannot be brought back.</p><button id="veKeep" type="button">Keep editing</button><button id="veDrop" type="button" class="danger">Discard</button></div>
@@ -2210,7 +2210,7 @@ function wrapText(ctx,text,max){const out=[];let cur='';
 /* Discord size: the take is recorded at full quality, then, knowing its exact length, re-encoded in the browser (Mediabunny, MPL-2.0,
    on WebCodecs) at the bitrate that fits the budget: H.264 at 30 fps, the sound copied as it is, fast-start MP4 so it previews at once. An encoder
    can overshoot a little, so a file still over the limit is encoded once more, smaller by the overshoot */
-const DISCORD={bytes:9.5e6,limit:10*1024*1024,audio:96e3,fps:30,minVideo:250e3,mux:.97,lib:'https://cdn.jsdelivr.net/npm/mediabunny@1.66.5/+esm'};
+const DISCORD={short:720,bytes:9.5e6,limit:10*1024*1024,audio:96e3,fps:30,minVideo:250e3,mux:.97,lib:'https://cdn.jsdelivr.net/npm/mediabunny@1.66.5/+esm'};
 const mb=n=>(n/1048576).toFixed(1)+' MB';
 /* the recorded picture with the tapped sound: the video's packets are copied as they are (no re-encode), the sound encoded fresh.
    The container stays the recording's own (MP4 or WebM); the sound is AAC (MP4) or Opus, whichever this browser can encode, at 44.1 or
@@ -2244,7 +2244,7 @@ async function composeVideo(blob,{draw,thumb,lead,small,stop,onProgress}){const 
   let bitrate=small?Math.min(VIDEO_BITRATE,Math.max(DISCORD.minVideo,Math.floor((DISCORD.bytes*DISCORD.mux-aBytes)*8/(len+lead)))):VIDEO_BITRATE,out=null;
   for(let pass=0;pass<2;pass++){ // a second pass only if the encoder overshot the Discord limit
     input=open();const vt=await input.getPrimaryVideoTrack(),at=await input.getPrimaryAudioTrack();if(!vt)throw new Error('no video');
-    const W=vt.displayWidth,H=vt.displayHeight,cv=mkCv(W,H),ctx=cv.getContext('2d',{alpha:false}); // a page canvas: the page's fonts are loaded on it
+    const k=small?Math.min(1,DISCORD.short/Math.min(vt.displayWidth,vt.displayHeight)):1,W=2*Math.round(vt.displayWidth*k/2),H=2*Math.round(vt.displayHeight*k/2),cv=mkCv(W,H),ctx=cv.getContext('2d',{alpha:false}); // a page canvas: the page's fonts are loaded on it
     const output=new M.Output({format:new M.Mp4OutputFormat({fastStart:'in-memory'}),target:new M.BufferTarget()});
     const vs=new M.CanvasSource(cv,{codec:'avc',quality:new M.Quality({bitrate})});output.addVideoTrack(vs,{frameRate:step?DISCORD.fps:VIDEO_FPS}); // told its frame rate, the encoder holds the bitrate (left out, a 60 fps take came out at twice it)
     const as=at&&(squeeze?new M.AudioSampleSource({codec:await at.getCodec(),bitrate:DISCORD.audio}):new M.EncodedAudioPacketSource(await at.getCodec()));if(as)output.addAudioTrack(as);
