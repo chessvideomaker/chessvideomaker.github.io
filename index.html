@@ -1926,7 +1926,7 @@ function loadText(text){
   line=out;return null;
 }
 function loadAndShow(text,toEnd){
-  const err=loadText(text);goTo(toEnd?line.length:0);
+  const err=loadText(text);goTo(toEnd?line.length:0);narr.held=true;
   const n=line.length;$('lineMsg').textContent=err||(n?`Loaded ${n} move${n>1?'s':''}${startFEN?' from a set position':''}. ${toEnd?'Showing the end.':'Press Play or → to step.'}`:(startFEN?'Position loaded.':'Nothing to load.'));
   $('lineMsg').className=err?'msg err':'msg';
   if(document.activeElement?.tagName==='SELECT')document.activeElement.blur(); // so the arrow keys step the line
@@ -2027,7 +2027,7 @@ function rhythmGap(moved){const base=+$('speed').value*1000;if(!dramatic())retur
   const next=beat>=arrowsAt(ply).length&&ply<line.length?beatKind(ply):null; // the next step plays a move, not an arrow
   return base*((moved?RHYTHM[beatKind(ply-1)]:1)+(next==='grade'||next==='check'||next==='mate'?RHYTHM.before:0))}
 function playLine(onDone){
-  stopPlay();if(atEnd())return false;
+  narr.held=false;stopPlay();if(atEnd())return false;
   playing={t:0,onDone,landed:-Infinity,after:0};$('play').textContent='Pause';$('play').setAttribute('aria-pressed','true');
   const tick=()=>{if(!playing)return;
     if(busy()){playing.waited=true;playing.t=setTimeout(tick,60);return}
@@ -2108,7 +2108,7 @@ function drawCaption(ctx,W,H,k,c=cap){ // k: canvas pixels per CSS pixel of the 
     for(const{w,i,ww}of l.cur){const age=c.t-i*c.word;if(age>=0)capInk(ctx,w.slice(0,Math.max(1,Math.ceil(Math.min(1,age/type)*w.length))),w,x,y,fs,c.a);x+=ww+sp}});
   ctx.restore()}
 // the caption of the move on the board, once it has landed; it fades as the next move starts
-function updateSubtitle(dt){const want=busy()?'':(ply?line[ply-1]?.note:startNote)||'';
+function updateSubtitle(dt){const want=busy()||narr.held?'':(ply?line[ply-1]?.note:startNote)||'';
   if(want&&want!==cap.text){cap.text=want;cap.t=0;cap.a=1;cap.word=CAP.word;$('subtitleText').textContent=want;say(want)}
   else if(!want&&!busy()&&narr.text)stopVoice(); // stepped to a move with nothing to say
   else if(want){cap.t+=dt;cap.a=1}else if(cap.text){cap.t+=dt;cap.a=Math.max(0,cap.a-dt/CAP.fade);if(!cap.a)cap.text=''}
@@ -2118,7 +2118,7 @@ function updateSubtitle(dt){const want=busy()?'':(ply?line[ply-1]?.note:startNot
 /* the narrator's voice: each line is a short recording, played through the master gain (so the Sound switch and the saved video's
    sound take it too) when its caption appears; Play and takes wait for it (voiceLeft) */
 const NARR={after:350,load:4000,arrowMin:450,arrowMax:1200}; // ms; arrows on a narrated move share out the line instead of adding silence // ms of quiet after a line before the next move; the longest a take waits for the lines to load
-const narr={on:true,src:null,text:'',until:0,buf:new Map()}; // buf: file -> AudioBuffer, or the Promise of one while it loads
+const narr={on:true,held:false,src:null,text:'',until:0,buf:new Map()}; // held: a line just loaded stays silent until Play, Preview take or Record // buf: file -> AudioBuffer, or the Promise of one while it loads
 const voiced=t=>!!(narr.on&&t&&VOICE.has(t));
 function loadVoice(url){const c=snd();if(!c)return Promise.resolve(null);let b=narr.buf.get(url);
   if(b===undefined){b=fetch(url).then(r=>r.ok?r.arrayBuffer():Promise.reject(r.status)).then(a=>c.decodeAudioData(a))
@@ -2135,7 +2135,7 @@ const fadeTo=(on,ms)=>{fadeEl.style.transition=`opacity ${ms}ms ease`;fadeEl.sty
 const wait=ms=>new Promise(r=>{rec.timer=setTimeout(r,ms)});
 async function take(){
   const R=rec;if(!R)return;
-  fadeTo(true,0);stopPlay();stopVoice();cap.text='';goTo(R.from);if(!R.from)emblemRise();camTake(Math.max(CAM.reveal.min,+$('leadIn').value+.6)); // the emblem comes up out of the table again in every take; the director starts over // cap cleared: the intro is said again in every take
+  fadeTo(true,0);stopPlay();stopVoice();cap.text='';narr.held=false;goTo(R.from);if(!R.from)emblemRise();camTake(Math.max(CAM.reveal.min,+$('leadIn').value+.6)); // the emblem comes up out of the table again in every take; the director starts over // cap cleared: the intro is said again in every take
   capEl.textContent=$('recTitle').value.trim();capEl.hidden=!capEl.textContent;
   await Promise.race([preloadVoices(),new Promise(r=>setTimeout(r,NARR.load))]);if(rec!==R)return; // every line of the take ready before it starts
   await wait(120);if(rec!==R)return;fadeTo(false,600);
