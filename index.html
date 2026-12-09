@@ -2022,7 +2022,7 @@ const dramatic=()=>$('rhythm').value!=='even';
 // a captioned move holds long enough to read it: a lead, then a little per word (ms)
 const CAPTION={lead:900,perWord:330};
 function moveGap(moved){const g=rhythmGap(moved),note=moved&&line[ply-1]?.note;
-  return note&&!voiced(note)?Math.max(g,CAPTION.lead+note.split(' ').length*CAPTION.perWord):g}
+  return note&&rec&&!voiced(note)?Math.max(g,CAPTION.lead+note.split(' ').length*CAPTION.perWord):g}
 function rhythmGap(moved){const base=+$('speed').value*1000;if(!dramatic())return base;
   const next=beat>=arrowsAt(ply).length&&ply<line.length?beatKind(ply):null; // the next step plays a move, not an arrow
   return base*((moved?RHYTHM[beatKind(ply-1)]:1)+(next==='grade'||next==='check'||next==='mate'?RHYTHM.before:0))}
@@ -2035,11 +2035,11 @@ function playLine(onDone){
     if(playing.waited){playing.waited=false;playing.landed=performance.now();if(fxQueue.length||fxLive.length){playing.t=setTimeout(tick,FX.hold*1000);return}}
     const rest=playing.landed+playing.after-performance.now();if(rest>16){playing.t=setTimeout(tick,rest);return} // the rhythm's pause after a slow landing
     if(beat>=arrowsAt(ply).length){ // the next step is a move: the narrator finishes first (arrows draw while it talks)
-      const said=ply?line[ply-1]?.note:startNote;if(voiced(said)&&narr.text!==said){playing.t=setTimeout(tick,60);return} // its voice has not started yet
+      const said=ply?line[ply-1]?.note:startNote;if(spoken(said)&&narr.text!==said){playing.t=setTimeout(tick,60);return} // its voice has not started yet
       const v=voiceLeft();if(v>16){playing.t=setTimeout(tick,v+NARR.after);return}} // let the narrator finish, then a beat
     const p0=ply;if(!forward()){const d=playing.onDone;stopPlay();d&&d();return}
     let g=moveGap(ply!==p0);const left=arrowsAt(ply).length-beat;
-    if(left>0&&voiced(ply?line[ply-1]?.note:startNote))g=Math.min(Math.max(voiceLeft()/(left+1),NARR.arrowMin),NARR.arrowMax); // its arrows come in while the narrator speaks
+    if(left>0&&spoken(ply?line[ply-1]?.note:startNote))g=Math.min(Math.max(voiceLeft()/(left+1),NARR.arrowMin),NARR.arrowMax); // its arrows come in while the narrator speaks
     playing.landed=-Infinity;playing.after=dramatic()?g*RHYTHM.afterLanding:0;playing.t=setTimeout(tick,g)};
   playing.t=setTimeout(tick,250);return true;
 }
@@ -2119,7 +2119,7 @@ function updateSubtitle(dt){const want=busy()||!rec?'':(ply?line[ply-1]?.note:st
    sound take it too) when its caption appears; Play and takes wait for it (voiceLeft) */
 const NARR={after:350,load:4000,arrowMin:450,arrowMax:1200}; // ms; arrows on a narrated move share out the line instead of adding silence // ms of quiet after a line before the next move; the longest a take waits for the lines to load
 const narr={on:true,src:null,text:'',until:0,buf:new Map()}; // buf: file -> AudioBuffer, or the Promise of one while it loads
-const voiced=t=>!!(narr.on&&t&&VOICE.has(t));
+const voiced=t=>!!(narr.on&&t&&VOICE.has(t)),spoken=t=>!!rec&&voiced(t); // spoken: said now; the narrator talks only in a take, the Moves player is silent
 function loadVoice(url){const c=snd();if(!c)return Promise.resolve(null);let b=narr.buf.get(url);
   if(b===undefined){b=fetch(url).then(r=>r.ok?r.arrayBuffer():Promise.reject(r.status)).then(a=>c.decodeAudioData(a))
     .then(x=>{narr.buf.set(url,x);return x},()=>{narr.buf.set(url,null);return null});narr.buf.set(url,b)}
