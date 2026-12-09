@@ -169,6 +169,41 @@ details.more>.crowns{margin:6px 0 10px}
 #gradeMsg{margin:0 0 8px;min-height:0}
 #gradeMsg:empty{display:none}
 #worldInterro{white-space:normal;line-height:1.1;hyphens:manual} /* the one long world name breaks at its hyphen instead of being cut off */
+/* the video editor: a take is checked here before it is saved; the page behind is dimmed and blurred */
+#vidEd{width:min(1120px,96vw);max-width:none;max-height:94vh;padding:0;border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink);overflow:hidden}
+#vidEd::backdrop{background:rgb(0 0 0/.55);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+#vidEd [hidden]{display:none}
+.ve{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:20px;padding:20px;max-height:94vh}
+/* fills its column, but never taller than the dialog (--arn: W/H), so a tall, square or wide take fits and the side column keeps its 360px */
+.veBox{position:relative;width:min(100%,calc((94vh - 42px)*var(--arn,.5625)));aspect-ratio:var(--ar,9/16);border-radius:12px;overflow:hidden;background:#000;justify-self:safe center}
+.veBox video,.veBox canvas{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:contain} /* both letterbox alike, so the captions sit on the picture */
+.veBox canvas{pointer-events:none}
+.veSide{display:flex;flex-direction:column;gap:12px;overflow-y:auto;max-height:calc(94vh - 42px);padding-right:4px}
+.veSide h2{font-size:20px;line-height:1.2;margin:0}
+.veSide h3{font-size:15px;margin:0}
+#veFields{border:0;margin:0;padding:0;display:grid;gap:16px;min-width:0}
+.veSec{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:12px}
+.veSw{font-weight:700;font-size:15px}
+.veCaps{list-style:none;margin:0;padding:0;display:grid;gap:6px;max-height:34vh;overflow-y:auto}
+.veCaps[data-off]{opacity:.5}
+.veCaps li{display:grid;grid-template-columns:5em minmax(0,1fr);gap:6px;align-items:center}
+.veCaps li.none{display:block;font-size:13px;color:var(--mute)}
+.veCaps button{padding:0 6px;font:600 13px ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums}
+#vidEd input[type=text]{font:500 15px "Libre Franklin",sans-serif;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+#vidEd input[type=range]{accent-color:var(--brass)}
+#vidEd input:focus-visible,#vidEd select:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+.veThumb{display:flex;flex-wrap:wrap;gap:12px;align-items:start}.veThumb>:not(canvas){flex:1 1 150px;min-width:0} /* a wide thumbnail goes above its controls */
+#veThumbCv{height:auto;max-height:210px;width:auto;max-width:100%;border-radius:8px;border:1px solid var(--line);background:#000}
+.veThumb .crowns{margin:0}
+.veCheck{display:flex;align-items:center;gap:10px;min-height:44px;font-size:14px;font-weight:600;cursor:pointer}
+.veCheck input{width:20px;height:20px;accent-color:var(--brass)}
+.veGo{display:grid;grid-template-columns:1fr 1.6fr;gap:8px}
+#veAsk{grid-template-columns:1fr 1fr}#veAsk p{grid-column:1/-1;margin:0;font-weight:600}
+#vidEd .primary{background:var(--brass);color:#1d1510;border-color:var(--brass)}
+#vidEd .danger{background:#b3261e;border-color:#b3261e;color:#fff}
+.veBusy{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center}
+#veProg{width:100%;height:10px;accent-color:var(--brass)}
+@media(max-width:820px){.ve{grid-template-columns:1fr;overflow-y:auto}.veBox{width:min(100%,calc(52vh*var(--arn,.5625)))}.veSide{max-height:none;overflow:visible}}
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}
@@ -247,12 +282,11 @@ details.more>.crowns{margin:6px 0 10px}
     <label for="recTitle">Title <input id="recTitle" type="text" placeholder="Shown on screen"></label>
     <label for="frame">Frame <select id="frame"><option value="full">Fill</option><option value="sh">9:16 Shorts</option><option value="wide">16:9</option><option value="sq">1:1</option></select></label>
     <label for="speed">Pace <select id="speed"><option value="1.1">Fast</option><option value="2" selected>Normal</option><option value="3.2">Slow</option></select></label>
-    <label for="vidSize">Export <select id="vidSize" title="Small: the saved video is shrunk to fit Discord's free 10 MB upload limit. Normal: the full-quality recording, for YouTube"><option value="discord">Small (Discord, under 10 MB)</option><option value="full">Normal (full quality)</option></select></label>
     <div class="row2 recRow">
       <button id="recBtn" title="Record now: the take fades up from black, plays the line from move 1 and is saved as a video file. Esc cancels.">● Record now</button>
       <button id="recArm" aria-pressed="false" title="Record on Play: the next press of Play (or Space) starts the take from the position on the board. Press again to call it off.">● On Play</button>
     </div>
-    <p id="recMsg" aria-live="polite">Saves a video file when the take ends. Esc cancels.</p>
+    <p id="recMsg" aria-live="polite">When the take ends you check its captions, then save it. Esc cancels.</p>
   </div>
 
   <details class="more" id="timingBox">
@@ -297,6 +331,48 @@ details.more>.crowns{margin:6px 0 10px}
   </aside>
 </main>
 <button id="stopTake">■ Stop</button>
+<dialog id="vidEd" closedby="none" aria-labelledby="veH" aria-describedby="veLede">
+<div class="ve">
+  <div class="veBox" id="veBox"><video id="veVideo" controls controlslist="nofullscreen noremoteplayback" disablepictureinpicture playsinline preload="auto"></video><canvas id="veOver" aria-hidden="true"></canvas></div>
+  <div class="veSide">
+    <h2 id="veH">Check the video before it is saved</h2>
+    <p id="veLede" class="msg">The captions and the title are drawn on when you save, so change them here first. The preview shows them as they will look.</p>
+    <fieldset id="veFields">
+      <section class="veSec">
+        <button id="veCapOn" class="sw veSw" role="switch" aria-checked="true" type="button" title="Show the captions in the video">Captions<i aria-hidden="true"></i></button>
+        <p class="msg">Empty a line to remove that caption. Click a time to see it.</p>
+        <ol id="veCaps" class="veCaps" aria-label="Captions"></ol>
+      </section>
+      <section class="veSec">
+        <button id="veTitleOn" class="sw veSw" role="switch" aria-checked="false" type="button" title="Show the title at the top of the video">Title<i aria-hidden="true"></i></button>
+        <input id="veTitle" type="text" aria-label="Title text" placeholder="Shown at the top">
+      </section>
+      <section class="veSec" aria-labelledby="veThumbH">
+        <h3 id="veThumbH">Thumbnail</h3>
+        <div class="veThumb"><canvas id="veThumbCv" role="img" aria-label="Thumbnail preview"></canvas>
+          <div class="crowns">
+            <label for="veThumbAt">Frame <input id="veThumbAt" type="range" min="0" max="1" step="0.01" value="0"></label>
+            <button id="veThumbHere" type="button" title="The frame the preview is on">Use the preview's frame</button>
+            <label for="veThumbText">Text <input id="veThumbText" type="text" placeholder="Big words on it"></label>
+            <button id="veThumbSave" type="button" title="Save the thumbnail as a PNG picture at the video's size">Save thumbnail</button>
+          </div></div>
+        <label class="veCheck"><input id="veThumbLead" type="checkbox"> Also open the video on it</label>
+      </section>
+      <section class="veSec crowns" aria-labelledby="veExH">
+        <h3 id="veExH">Export</h3>
+        <label for="veName">File name <input id="veName" type="text" spellcheck="false" autocomplete="off"></label>
+        <label for="vidSize">Size <select id="vidSize" title="Small: shrunk to fit Discord's free 10 MB upload limit. Normal: full quality, for YouTube"><option value="discord">Small (Discord, under 10 MB)</option><option value="full">Normal (full quality)</option></select></label>
+      </section>
+      <div class="veGo" id="veGo"><button id="veDiscard" type="button">Discard</button><button id="veSave" type="button" class="primary">Save video</button></div>
+      <div class="veGo" id="veAsk" role="group" aria-labelledby="veAskQ" hidden><p id="veAskQ">Throw this take away? It cannot be brought back.</p><button id="veKeep" type="button">Keep editing</button><button id="veDrop" type="button" class="danger">Discard</button></div>
+      <button id="veClean" type="button" hidden>Save the take without captions</button>
+    </fieldset>
+    <div id="veBusy" class="veBusy" hidden><progress id="veProg" max="1" value="0" aria-label="Saving"></progress><button id="veStop" type="button">Cancel</button></div>
+    <p id="veMsg" class="msg" aria-live="polite"></p>
+  </div>
+</div>
+<video id="veThumbVid" muted playsinline preload="auto" hidden></video>
+</dialog>
 <script type="module">
 import * as THREE from 'three';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
@@ -1959,7 +2035,7 @@ function playLine(onDone){
 }
 $('play').onclick=()=>{if(recArmed&&!rec){startRec(true,atEnd()?0:ply);return}if(playing){stopPlay();return}if(atEnd())goTo(0);playLine()};
 $('moves').onclick=e=>{const sp=e.target.closest('[data-p]');if(sp)goTo(+sp.dataset.p+1)};
-addEventListener('keydown',e=>{const tag=e.target.tagName;if(rec||e.ctrlKey||e.metaKey||e.altKey||/^(INPUT|TEXTAREA|SELECT)$/.test(tag)||(e.key===' '&&(tag==='BUTTON'||tag==='SUMMARY')))return; // Space on a button or a section header does its own thing
+addEventListener('keydown',e=>{const tag=e.target.tagName;if(rec||ed||e.ctrlKey||e.metaKey||e.altKey||/^(INPUT|TEXTAREA|SELECT)$/.test(tag)||(e.key===' '&&(tag==='BUTTON'||tag==='SUMMARY')))return; // Space on a button or a section header does its own thing
   if(e.key==='ArrowLeft'){back();e.preventDefault()}else if(e.key==='ArrowRight'){$('navFwd').click();e.preventDefault()}
   else if(e.key===' '){$('play').click();e.preventDefault()}});
 
@@ -2006,20 +2082,20 @@ const cap={text:'',t:0,a:0,word:CAP.word}; // word: seconds between words poppin
 const isMoveWord=w=>/^(O-O(-O)?|[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](=?[QRBN])?)[+#]?[!?]*[.,:;…]?$/.test(w);
 function capGroups(words){const out=[];let g=[];words.forEach((w,i)=>{g.push(i);if(g.length===CAP.group||/[.!?…]$/.test(w)){out.push(g);g=[]}});if(g.length)out.push(g);return out}
 let capsOn=true; // the Captions switch
-function drawCaption(ctx,W,H,k){ // k: canvas pixels per CSS pixel of the view
-  const fs=Math.min(CAP.max,Math.max(CAP.min,CAP.size*Math.min(W,H)/k))*k,words=cap.text.split(' ');
-  const said=Math.min(words.length-1,Math.max(0,Math.floor(cap.t/cap.word))),group=capGroups(words).find(g=>g.includes(said)); // the group the voice is in
+function capInk(ctx,s,w,x,y,fs,a){ // one word (s: as much of word w as is typed), outlined, a move in yellow
+  ctx.save();ctx.globalAlpha=a;
+  ctx.shadowColor='rgba(0,0,0,.55)';ctx.shadowBlur=fs*.18;ctx.shadowOffsetY=fs*.06;ctx.lineWidth=fs*CAP.stroke;ctx.strokeStyle='#000';ctx.strokeText(s,x,y);
+  ctx.shadowColor='transparent';ctx.fillStyle=isMoveWord(w)?CAP.hl:'#fff';ctx.fillText(s,x,y);ctx.restore()}
+function drawCaption(ctx,W,H,k,c=cap){ // k: canvas pixels per CSS pixel of the view; c: the live caption, or one rebuilt from a take's log (capAt)
+  const fs=Math.min(CAP.max,Math.max(CAP.min,CAP.size*Math.min(W,H)/k))*k,words=c.text.split(' ');
+  const said=Math.min(words.length-1,Math.max(0,Math.floor(c.t/c.word))),group=capGroups(words).find(g=>g.includes(said)); // the group the voice is in
   ctx.save();ctx.font=`800 ${fs}px "Libre Franklin",Arial,sans-serif`;ctx.textAlign='left';ctx.textBaseline='middle';ctx.lineJoin='round';ctx.miterLimit=2;
   const sp=ctx.measureText(' ').width,lines=[];let cur=[],cw=0;
   for(const i of group){const w=words[i],ww=ctx.measureText(w).width;if(cur.length&&cw+sp+ww>W*CAP.maxW){lines.push({cur,cw});cur=[];cw=0}cw+=(cur.length?sp:0)+ww;cur.push({w,i,ww})}
   if(cur.length)lines.push({cur,cw});
-  const lh=fs*1.18,top=H*CAP.y-lines.length*lh/2,type=Math.min(CAP.type,cap.word*.6);
+  const lh=fs*1.18,top=H*CAP.y-lines.length*lh/2,type=Math.min(CAP.type,c.word*.6);
   lines.forEach((l,li)=>{let x=W/2-l.cw/2;const y=top+li*lh+lh/2; // laid out at full width: the typed letters never shift
-    for(const{w,i,ww}of l.cur){const age=cap.t-i*cap.word;if(age>=0){const part=w.slice(0,Math.max(1,Math.ceil(Math.min(1,age/type)*w.length)));
-      ctx.save();ctx.globalAlpha=cap.a;
-      ctx.shadowColor='rgba(0,0,0,.55)';ctx.shadowBlur=fs*.18;ctx.shadowOffsetY=fs*.06;ctx.lineWidth=fs*CAP.stroke;ctx.strokeStyle='#000';ctx.strokeText(part,x,y);
-      ctx.shadowColor='transparent';ctx.fillStyle=isMoveWord(w)?CAP.hl:'#fff';ctx.fillText(part,x,y);ctx.restore()}
-      x+=ww+sp}});
+    for(const{w,i,ww}of l.cur){const age=c.t-i*c.word;if(age>=0)capInk(ctx,w.slice(0,Math.max(1,Math.ceil(Math.min(1,age/type)*w.length))),w,x,y,fs,c.a);x+=ww+sp}});
   ctx.restore()}
 // the caption of the move on the board, once it has landed; it fades as the next move starts
 function updateSubtitle(dt){const want=busy()?'':(ply?line[ply-1]?.note:startNote)||'';
@@ -2060,10 +2136,10 @@ async function take(){
   fadeTo(true,500);await wait(700);if(rec!==R)return;
   stopRec(true); // one take, preview or video (the Loop setting is gone, user 2026-12-09)
 }
-const REC_HINT='Saves a video file when the take ends. Esc cancels.';
+const REC_HINT='When the take ends you check its captions, then save it. Esc cancels.';
 async function startRec(save=true,from=0){ // save=false: a preview, the same take without the file; from: the ply it starts at
   snd(); // wake the sound while this click still counts as one
-  if(rec)return;
+  if(rec||ed||saving){if(saving)$('recMsg').textContent='Finishing the last take…';return}
   if(!line.length){$('recMsg').textContent='Load or play a line first.';return}
   if(save&&!videoType()){$('recMsg').textContent='This browser cannot save video. Use Chrome or Edge.';return}
   if(flat)setFlat(false);
@@ -2082,7 +2158,7 @@ function stopRec(done,why){
 }
 
 /* saving a take as a video file: while it plays the view renders at the video's size (1080x1920 for Shorts), and every frame is copied
-   with the title and the fade onto a canvas that MediaRecorder encodes: MP4 (H.264) where the browser can, else WebM. It records in real
+   with the fade (the captions and title are logged instead, for the editor) onto a canvas that MediaRecorder encodes: MP4 (H.264) where the browser can, else WebM. It records in real
    time, so the tab must stay in front */
 const VIDEO_SIZE={sh:[1080,1920],wide:[1920,1080],sq:[1080,1080]},VIDEO_SHORT=1080,VIDEO_BITRATE=20e6,VIDEO_FPS=60;
 const VIDEO_AUDIO_BITRATE=192e3;
@@ -2097,26 +2173,41 @@ function startVideo(){
   const stream=cv.captureStream(VIDEO_FPS);if(snd())stream.addTrack(sndRec.stream.getAudioTracks()[0]); // the move sounds, as heard
   const mr=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:VIDEO_BITRATE,audioBitsPerSecond:VIDEO_AUDIO_BITRATE}),chunks=[];
   mr.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
-  vid={w,h,cv,ctx,mr,chunks,type};mr.start(1000);vid.at0=tapStart();
+  vid={w,h,cv,ctx,mr,chunks,type,cues:[],fades:[],title:'',fw:0,fh:0,last:0};mr.start(1000);vid.t0=performance.now();vid.at0=tapStart(); // t0: video time 0, near enough (a frame)
   $('recMsg').textContent=`Recording ${w}×${h}. Keep this tab in front. Esc cancels.`;
 }
-function videoFrame(){
+function videoFrame(){ // the picture and the fade only; what is on screen over it is logged in video time (s) for the editor (drawEdit)
   const{ctx,w,h}=vid;ctx.drawImage(renderer.domElement,0,0,w,h);
-  const text=capEl.hidden?'':capEl.textContent;
-  if(text){ // the on-screen title, drawn as #caption lays it out, scaled to the video
-    const fw=fig.clientWidth,fh=fig.clientHeight,k=w/fw,fs=Math.min(64,Math.max(20,.055*Math.min(fw,fh)))*k;
-    ctx.save();ctx.font=`800 ${fs}px "Libre Franklin",sans-serif`;ctx.fillStyle='#fff4e0';ctx.textAlign='center';ctx.textBaseline='top';
-    ctx.shadowColor='rgba(0,0,0,.8)';ctx.shadowBlur=12*k;ctx.shadowOffsetY=2*k;
-    wrapText(ctx,text,w*.88).forEach((l,i)=>ctx.fillText(l,w/2,h*.07+i*fs*1.1));ctx.restore()}
-  if(capsOn&&cap.text)drawCaption(ctx,w,h,w/fig.clientWidth); // the caption, as on screen
-  const f=+getComputedStyle(fadeEl).opacity;
+  const vt=(performance.now()-vid.t0)/1000,f=+getComputedStyle(fadeEl).opacity;
+  vid.last=vt;vid.fw=fig.clientWidth;vid.fh=fig.clientHeight;if(!capEl.hidden&&capEl.textContent)vid.title=capEl.textContent;
+  if(vid.fades.at(-1)?.f!==f)vid.fades.push({t:vt,f});
+  let L=vid.cues.at(-1);
+  if(cap.text){
+    if(!L||L.end!=null||L.text!==cap.text){if(L&&L.end==null)L.end=vt;vid.cues.push(L={text:cap.text,n:cap.text.split(' ').length,at:vt,t0:vt-cap.t,word:cap.word,off:null,end:null})}
+    else if(L.word!==cap.word||Math.abs(vt-cap.t-L.t0)>.1){L.t0=vt-cap.t;L.word=cap.word} // its voice came in: the typing starts over at the voice's pace (say)
+    L.off=cap.a<1?L.off??vt-(1-cap.a)*CAP.fade:null}
+  else if(L&&L.end==null)L.end=vt;
   if(f>0){ctx.globalAlpha=f;ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);ctx.globalAlpha=1}
 }
+function drawTitle(ctx,w,h,text,fw,fh){ // the on-screen title, as #caption lays it out in a view fw×fh, scaled to w
+  const k=w/fw,fs=Math.min(64,Math.max(20,.055*Math.min(fw,fh)))*k;
+  ctx.save();ctx.font=`800 ${fs}px "Libre Franklin",sans-serif`;ctx.fillStyle='#fff4e0';ctx.textAlign='center';ctx.textBaseline='top';
+  ctx.shadowColor='rgba(0,0,0,.8)';ctx.shadowBlur=12*k;ctx.shadowOffsetY=2*k;
+  wrapText(ctx,text,w*.88).forEach((l,i)=>ctx.fillText(l,w/2,h*.07+i*fs*1.1));ctx.restore()}
+// a take's log read back at video time t: the fade's opacity, the caption as drawCaption takes it (null: none), all of it drawn
+const fadeAt=(fades,t)=>{let f=0;for(const e of fades){if(e.t>t)break;f=e.f}return f};
+function capAt(cues,t){let c=null;for(const x of cues){if(x.at>t)break;c=x}
+  const text=c&&t<(c.end??Infinity)?c.text.trim().replace(/\s+/g,' '):'';if(!text)return null; // an emptied line is a removed caption
+  return{text,word:c.word*c.n/text.split(' ').length, // an edited line keeps the logged line's span: its words, more or fewer, are typed on over the same voice
+    t:Math.max(0,t-c.t0),a:c.off==null||t<c.off?1:Math.max(0,1-(t-c.off)/CAP.fade)}}
+function drawEdit(ctx,W,H,E,t){const a=1-fadeAt(E.fades,t);if(a<=0)return; // under the take's own fade to black, as they were live
+  const title=E.titleOn&&E.title.trim();if(title){ctx.save();ctx.globalAlpha=a;drawTitle(ctx,W,H,title,E.fw,E.fh);ctx.restore()}
+  const c=E.capOn&&capAt(E.cues,t);if(c){c.a*=a;drawCaption(ctx,W,H,W/E.fw,c)}}
 function wrapText(ctx,text,max){const out=[];let cur='';
   for(const word of text.split(/\s+/)){const t=cur?cur+' '+word:word;if(cur&&ctx.measureText(t).width>max){out.push(cur);cur=word}else cur=t}
   if(cur)out.push(cur);return out}
 /* Discord size: the take is recorded at full quality, then, knowing its exact length, re-encoded in the browser (Mediabunny, MPL-2.0,
-   on WebCodecs) at the bitrate that fits the budget: H.264 at 30 fps, AAC sound, fast-start MP4 so it previews at once. An encoder
+   on WebCodecs) at the bitrate that fits the budget: H.264 at 30 fps, the sound copied as it is, fast-start MP4 so it previews at once. An encoder
    can overshoot a little, so a file still over the limit is encoded once more, smaller by the overshoot */
 const DISCORD={bytes:9.5e6,limit:10*1024*1024,audio:96e3,fps:30,minVideo:250e3,mux:.97,lib:'https://cdn.jsdelivr.net/npm/mediabunny@1.66.5/+esm'};
 const mb=n=>(n/1048576).toFixed(1)+' MB';
@@ -2139,32 +2230,125 @@ async function withTapSound(blob,blocks,at0){const M=await import(DISCORD.lib);
   for await(const p of new M.EncodedPacketSink(vt).packets()){await vs.add(p,first?meta:undefined);first=false}
   await as.add(enc.buf);vs.close();as.close();await output.finalize();
   return new Blob([output.target.buffer],{type:blob.type})}
-async function shrinkVideo(blob){const M=await import(DISCORD.lib);
-  const len=await new M.Input({source:new M.BlobSource(blob),formats:M.ALL_FORMATS}).computeDuration();if(!(len>0))throw new Error('no duration');
-  let video=Math.max(DISCORD.minVideo,Math.floor(DISCORD.bytes*8*DISCORD.mux/len-DISCORD.audio)),out=null;
-  for(let pass=0;pass<2;pass++){
-    const input=new M.Input({source:new M.BlobSource(blob),formats:M.ALL_FORMATS}),output=new M.Output({format:new M.Mp4OutputFormat({fastStart:'in-memory'}),target:new M.BufferTarget()});
-    const conv=await M.Conversion.init({input,output,video:{codec:'avc',bitrate:video,frameRate:DISCORD.fps,forceTranscode:true},audio:{codec:'aac',bitrate:DISCORD.audio,forceTranscode:true},showWarnings:false});
-    if(!conv.isValid)throw new Error('cannot convert: '+conv.discardedTracks.map(d=>d.reason).join());
-    conv.onProgress=k=>{$('recMsg').textContent=`Shrinking the video for Discord… ${Math.round(k*100)}%`};
-    await conv.execute();out=new Blob([output.target.buffer],{type:'video/mp4'});
-    if(out.size<=DISCORD.limit)return out;video=Math.max(DISCORD.minVideo,Math.floor(video*DISCORD.bytes/out.size*.95))}
+/* the saved video: the clean take decoded frame by frame, the editor's captions and title drawn on each (draw), encoded once as H.264
+   in a fast-start MP4: Normal at the recording's bitrate and frame times, Small at 30 fps within the Discord budget (the sound's own
+   bytes counted, the rest for the picture). The sound's packets are copied, not encoded again; lead: seconds of the thumbnail first */
+async function composeVideo(blob,{draw,thumb,lead,small,stop,onProgress}){const M=await import(DISCORD.lib);
+  const open=()=>new M.Input({source:new M.BlobSource(blob),formats:M.ALL_FORMATS}),step=small?1/DISCORD.fps:0;
+  if(step)lead=Math.round(lead/step)*step; // whole frames: a 30 fps track snaps every time to its frames
+  let input=open();const len=await input.computeDuration(),at0=await input.getPrimaryAudioTrack();if(!(len>0))throw new Error('no duration');
+  let aBytes=0;if(at0)for await(const p of new M.EncodedPacketSink(at0).packets())aBytes+=p.data.byteLength;input.dispose();
+  const squeeze=small&&aBytes&&(DISCORD.bytes*DISCORD.mux-aBytes)*8/(len+lead)<DISCORD.minVideo; // a long take: the copied sound leaves the picture too little, so it is encoded again smaller
+  if(squeeze)aBytes=DISCORD.audio*len/8;
+  let bitrate=small?Math.min(VIDEO_BITRATE,Math.max(DISCORD.minVideo,Math.floor((DISCORD.bytes*DISCORD.mux-aBytes)*8/(len+lead)))):VIDEO_BITRATE,out=null;
+  for(let pass=0;pass<2;pass++){ // a second pass only if the encoder overshot the Discord limit
+    input=open();const vt=await input.getPrimaryVideoTrack(),at=await input.getPrimaryAudioTrack();if(!vt)throw new Error('no video');
+    const W=vt.displayWidth,H=vt.displayHeight,cv=mkCv(W,H),ctx=cv.getContext('2d',{alpha:false}); // a page canvas: the page's fonts are loaded on it
+    const output=new M.Output({format:new M.Mp4OutputFormat({fastStart:'in-memory'}),target:new M.BufferTarget()});
+    const vs=new M.CanvasSource(cv,{codec:'avc',quality:new M.Quality({bitrate})});output.addVideoTrack(vs,{frameRate:step?DISCORD.fps:VIDEO_FPS}); // told its frame rate, the encoder holds the bitrate (left out, a 60 fps take came out at twice it)
+    const as=at&&(squeeze?new M.AudioSampleSource({codec:await at.getCodec(),bitrate:DISCORD.audio}):new M.EncodedAudioPacketSource(await at.getCodec()));if(as)output.addAudioTrack(as);
+    await output.start();
+    try{
+      if(lead){ctx.drawImage(thumb,0,0,W,H);await vs.add(0,lead)}
+      let next=0; // Small: the next 30 fps frame time; each is drawn from the recorded frame on screen then
+      for await(const smp of new M.VideoSampleSink(vt).samples()){
+        try{if(stop())throw new DOMException('Stopped','AbortError');const end=smp.timestamp+smp.duration;
+          if(!step){smp.draw(ctx,0,0,W,H);draw(ctx,W,H,smp.timestamp);await vs.add(smp.timestamp+lead,smp.duration)}
+          else for(;next<end-1e-6;next+=step){smp.draw(ctx,0,0,W,H);draw(ctx,W,H,next);await vs.add(next+lead,step)}
+          onProgress(Math.min(1,end/len))}
+        finally{smp.close()}}
+      vs.close();
+      if(as&&squeeze){for await(const a of new M.AudioSampleSink(at).samples()){try{if(stop())throw new DOMException('Stopped','AbortError');if(lead)a.setTimestamp(a.timestamp+lead);await as.add(a)}finally{a.close()}}as.close()}
+      else if(as){const meta={decoderConfig:await at.getDecoderConfig()};let first=true;
+        for await(const p of new M.EncodedPacketSink(at).packets()){await as.add(lead?p.clone({timestamp:p.timestamp+lead}):p,first?meta:undefined);first=false}
+        as.close()}
+      await output.finalize()}
+    catch(e){await output.cancel().catch(()=>{});throw e}
+    finally{input.dispose()}
+    out=new Blob([output.target.buffer],{type:'video/mp4'});
+    if(!small||out.size<=DISCORD.limit)return out;
+    const nb=Math.max(DISCORD.minVideo,Math.floor(bitrate*DISCORD.bytes/out.size*.95));if(nb>=bitrate)return out;bitrate=nb} // at the floor already: a second pass would make the same file
   return out}
+const fileBase=()=>($('recTitle').value.trim()||openingNow()?.name||'chessvideomaker').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+  .replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'chessvideomaker';
+function give(b,n,msg){const url=URL.createObjectURL(b);Object.assign(document.createElement('a'),{href:url,download:n}).click();setTimeout(()=>URL.revokeObjectURL(url),60000);$('recMsg').textContent=msg}
+let saving=false; // a saved take between its end and the editor (the sound is being added): no new take starts until the editor is open
 function endVideo(save,why){
-  const{mr,chunks,type,at0}=vid;vid=null;const blocks=tapStop();
+  const{mr,chunks,type,at0,cues,fades,title,fw,fh,w,h,last}=vid;vid=null;const blocks=tapStop();if(save)saving=true;
   mr.onstop=()=>{
     if(!save){$('recMsg').textContent=why||'Cancelled. Nothing was saved.';return}
-    const ext=type.startsWith('video/mp4')?'mp4':'webm',name=(($('recTitle').value.trim()||openingNow()?.name||'chessvideomaker')
-      .normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'chessvideomaker')+'.'+ext;
-    const taken=new Blob(chunks,{type:type.split(';')[0]}),give=(b,n,msg)=>{const url=URL.createObjectURL(b);
-      Object.assign(document.createElement('a'),{href:url,download:n}).click();setTimeout(()=>URL.revokeObjectURL(url),60000);$('recMsg').textContent=msg};
-    $('recMsg').textContent='Saving…';
-    (at0==null||!blocks?Promise.reject(new Error('no tap')):withTapSound(taken,blocks,at0)).catch(e=>{console.warn("Kept the recorder's own sound",e);return taken}).then(raw=>{
-    if($('vidSize').value!=='discord'||raw.size<=DISCORD.bytes){give(raw,name,`Saved ${name} (${mb(raw.size)}) to your downloads.`);return}
-    shrinkVideo(raw).then(small=>give(small,name.replace(/\.\w+$/,'.mp4'),`Saved ${name.replace(/\.\w+$/,'.mp4')} (${mb(small.size)}, fits Discord) to your downloads.`))
-      .catch(e=>{console.warn('Could not shrink the video',e);give(raw,name,`Saved ${name} at full size (${mb(raw.size)}): this browser could not shrink it for Discord.`)})})};
+    const taken=new Blob(chunks,{type:type.split(';')[0]});$('recMsg').textContent='Saving…';
+    (at0==null||!blocks?Promise.reject(new Error('no tap')):withTapSound(taken,blocks,at0)).catch(e=>{console.warn("Kept the recorder's own sound",e);return taken})
+      .then(raw=>{saving=false;openEditor({raw,ext:type.startsWith('video/mp4')?'mp4':'webm',name:fileBase(),cues,fades,title,fw:fw||w,fh:fh||h,W:w,H:h,len:last})})
+      .catch(e=>{saving=false;console.warn('Could not open the video editor',e);$('recMsg').textContent='The take could not be opened for saving.'})};
   mr.stop();
 }
+
+/* before a saved take is downloaded: an editor over the blurred page. The take was recorded clean, so its captions and title can be
+   changed here: the preview draws them over the video at its time with the same code as the live view (drawEdit), and Save draws them
+   on (composeVideo). Also a thumbnail (a frame and big words, as a PNG, and as the video's first moment if asked) and the export size */
+const THUMB={lead:.15,size:.12,y:.45}; // lead: seconds the video opens on the thumbnail; size: its words' height, of the short side; y: their middle
+let ed=null; // the open editor: the take, its log and its edits
+const tm=t=>`${Math.floor(t/60)}:${(t%60).toFixed(1).padStart(4,'0')}`;
+function drawThumbText(ctx,W,H,text){ // the thumbnail's words, in the captions' style, centred
+  const fs=THUMB.size*Math.min(W,H);ctx.save();ctx.font=`800 ${fs}px "Libre Franklin",Arial,sans-serif`;ctx.textAlign='left';ctx.textBaseline='middle';ctx.lineJoin='round';ctx.miterLimit=2;
+  const sp=ctx.measureText(' ').width,lines=wrapText(ctx,text,W*CAP.maxW),lh=fs*1.12,top=H*THUMB.y-lines.length*lh/2;
+  lines.forEach((l,li)=>{let x=(W-ctx.measureText(l).width)/2;const y=top+li*lh+lh/2;for(const w of l.split(' ')){capInk(ctx,w,w,x,y,fs,1);x+=ctx.measureText(w).width+sp}});
+  ctx.restore()}
+function drawThumb(){if(!ed)return;const v=$('veThumbVid'),cv=$('veThumbCv'),c=cv.getContext('2d',{alpha:false}),text=$('veThumbText').value.trim();
+  c.fillStyle='#000';c.fillRect(0,0,cv.width,cv.height);if(v.readyState>=2)c.drawImage(v,0,0,cv.width,cv.height);if(text)drawThumbText(c,cv.width,cv.height,text)}
+const thumbSeek=t=>{$('veThumbAt').value=t;$('veThumbVid').currentTime=t};
+const stillAt=(fades,len)=>{let t=len/2;fades.forEach((e,i)=>{if(!e.f&&fades[i+1])t=fades[i+1].t-.1});return Math.max(0,t)}; // the last moment before the fade out: the final position
+const veName=()=>($('veName').value.trim().replace(/\.(mp4|webm)$/i,'').replace(/[\\/:*?"<>|\u0000-\u001f]+/g,'-')||'chessvideomaker');
+function listCaps(){const ol=$('veCaps'),v=$('veVideo');ol.toggleAttribute('data-off',!ed.capOn);
+  if(!ed.cues.length){ol.replaceChildren(Object.assign(document.createElement('li'),{className:'none',textContent:'No captions in this take.'}));return}
+  ol.replaceChildren(...ed.cues.map(c=>{const li=document.createElement('li'),b=document.createElement('button'),inp=document.createElement('input');
+    b.type='button';b.textContent=tm(c.at);b.title='Show this moment';b.onclick=()=>{v.pause();v.currentTime=c.at+Math.min(1.2,((c.end??c.at+2)-c.at)*.6)}; // well into it: its words are typed on
+    Object.assign(inp,{type:'text',value:c.text,spellcheck:true});inp.setAttribute('aria-label','Caption at '+tm(c.at));inp.oninput=()=>{c.text=inp.value;ed.dirty=true};
+    li.append(b,inp);return li}))}
+const veSw=(id,on)=>$(id).setAttribute('aria-checked',String(on));
+function veBusy(on){ed.busy=on;$('veFields').disabled=on;$('veBusy').hidden=!on;$('veProg').value=0;if(on)$('veStop').focus()}
+function veAsk(on){$('veGo').hidden=on;$('veAsk').hidden=!on;$(on?'veKeep':'veDiscard').focus()}
+function openEditor(o){
+  if(ed)closeEditor(); // never over a live editor: its take's URL is let go first
+  const v=$('veVideo'),tv=$('veThumbVid'),over=$('veOver'),url=URL.createObjectURL(o.raw);
+  ed={...o,url,titleOn:!!o.title,capOn:capsOn&&o.cues.length>0,busy:false,stop:false,raf:0,dirty:true,drawnAt:-1};
+  for(const cv of[over,$('veThumbCv')]){cv.width=o.W;cv.height=o.H}const box=$('veBox').style;box.setProperty('--ar',`${o.W}/${o.H}`);box.setProperty('--arn',o.W/o.H);
+  $('veTitle').value=o.title;veSw('veTitleOn',ed.titleOn);veSw('veCapOn',ed.capOn);listCaps();
+  $('veThumbText').value=o.title;$('veThumbLead').checked=false;$('veThumbAt').max=o.len.toFixed(2);$('veName').value=o.name;
+  $('veMsg').textContent='';$('veClean').hidden=true;$('veGo').hidden=false;$('veAsk').hidden=true;$('veFields').disabled=false;$('veBusy').hidden=true;
+  v.src=url;tv.src=url;tv.addEventListener('loadeddata',()=>thumbSeek(stillAt(o.fades,o.len)),{once:true});
+  $('vidEd').showModal();$('veSave').focus({preventScroll:true});for(const el of document.querySelectorAll('#vidEd .ve,#vidEd .veSide'))el.scrollTop=0;$('recMsg').textContent='The take is ready: check it, then save it.';
+  const E=ed,c=over.getContext('2d'),tick=()=>{if(ed!==E)return; // drawn again only when the time or an edit changed, and not while Save encodes
+    if(!E.busy&&(E.dirty||v.currentTime!==E.drawnAt)){E.dirty=false;E.drawnAt=v.currentTime;c.clearRect(0,0,o.W,o.H);drawEdit(c,o.W,o.H,E,E.drawnAt)}E.raf=requestAnimationFrame(tick)};tick()}
+function closeEditor(msg){const E=ed;if(!E)return;ed=null;E.stop=true;cancelAnimationFrame(E.raf);
+  for(const v of[$('veVideo'),$('veThumbVid')]){v.pause();v.removeAttribute('src');v.load()}
+  URL.revokeObjectURL(E.url);$('vidEd').close();if(msg)$('recMsg').textContent=msg;$('recBtn').focus()}
+function edEsc(e){e.preventDefault();if(!ed||ed.busy)return;veAsk($('veAsk').hidden)} // Esc asks before the take is thrown away; again, it goes back to editing
+async function edSave(){const E=ed;if(!E||E.busy)return;
+  const small=$('vidSize').value==='discord',lead=$('veThumbLead').checked?THUMB.lead:0,base=veName();
+  const drawn=(E.titleOn&&E.title.trim())||(E.capOn&&E.cues.some(c=>c.text.trim()));
+  if(!drawn&&!lead&&(!small||E.raw.size<=DISCORD.bytes)){const n=`${base}.${E.ext}`;closeEditor();give(E.raw,n,`Saved ${n} (${mb(E.raw.size)}) to your downloads.`);return} // nothing to draw on: the take as recorded, not encoded again
+  $('veVideo').pause();if(lead)drawThumb();veBusy(true);
+  $('veMsg').textContent=`Making the ${small?'Discord-size ':''}video…`+(small&&E.len*(DISCORD.minVideo+DISCORD.audio)/8>DISCORD.bytes*DISCORD.mux?" This take is too long to fit under Discord's 10 MB, so it will come out bigger.":''); // said once: the bar carries the progress
+  try{const out=await composeVideo(E.raw,{draw:(c,W,H,t)=>drawEdit(c,W,H,E,t),thumb:$('veThumbCv'),lead,small,stop:()=>E.stop,
+      onProgress:k=>{$('veProg').value=k}});
+    if(ed!==E)return;const n=base+'.mp4';closeEditor();give(out,n,`Saved ${n} (${mb(out.size)}${small?out.size<=DISCORD.limit?', fits Discord':', too big for Discord':''}) to your downloads.`)}
+  catch(e){if(ed!==E)return;veBusy(false);if(E.stop){E.stop=false;$('veMsg').textContent='Stopped. Nothing was saved yet.';$('veSave').focus();return}
+    console.warn('Could not compose the video',e);$('veMsg').textContent='This browser could not draw the captions onto the video. You can save the take without them.';
+    $('veClean').hidden=false;$('veClean').focus()}}
+$('vidEd').addEventListener('cancel',e=>e.preventDefault()); // Esc is edEsc's: it asks first (closedby="none" does the same where it is known)
+$('veCapOn').onclick=()=>{if(!ed)return;ed.capOn=!ed.capOn;ed.dirty=true;veSw('veCapOn',ed.capOn);$('veCaps').toggleAttribute('data-off',!ed.capOn)};
+$('veTitleOn').onclick=()=>{if(!ed)return;ed.titleOn=!ed.titleOn;ed.dirty=true;veSw('veTitleOn',ed.titleOn)};
+$('veTitle').oninput=e=>{if(!ed)return;ed.title=e.target.value;ed.dirty=true;if(!ed.titleOn&&ed.title.trim()){ed.titleOn=true;veSw('veTitleOn',true)}}; // typing a title means showing it
+$('veThumbAt').oninput=e=>{$('veThumbVid').currentTime=+e.target.value};
+$('veThumbHere').onclick=()=>thumbSeek($('veVideo').currentTime);
+$('veThumbVid').addEventListener('seeked',drawThumb);$('veThumbText').oninput=drawThumb;
+$('veThumbSave').onclick=()=>{drawThumb();$('veThumbCv').toBlob(b=>{if(!b||!ed)return;const n=veName()+'.png';give(b,n,`Saved ${n} to your downloads.`);$('veMsg').textContent=`Saved ${n} (${ed.W}×${ed.H}) to your downloads.`},'image/png')};
+addEventListener('beforeunload',e=>{if(ed||saving)e.preventDefault()}); // the take is only in memory: closing or reloading asks first
+$('veSave').onclick=edSave;$('veStop').onclick=()=>{if(ed)ed.stop=true};
+$('veDiscard').onclick=()=>veAsk(true);$('veKeep').onclick=()=>veAsk(false);$('veDrop').onclick=()=>closeEditor('Discarded. Nothing was saved.');
+$('veClean').onclick=()=>{const E=ed;if(!E)return;const n=`${veName()}.${E.ext}`;closeEditor();give(E.raw,n,`Saved ${n} without captions (${mb(E.raw.size)}) to your downloads.`)};
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&vid)stopRec(false,'Stopped, nothing saved: a video only records while its tab is in front.')});
 $('recBtn').onclick=()=>startRec(true);
 {const v=lsGet('chess3d-vidsize');if(v==='full'||v==='discord')$('vidSize').value=v;$('vidSize').onchange=e=>lsSet('chess3d-vidsize',e.target.value)}
@@ -2173,7 +2357,7 @@ let recArmed=false;
 function armRec(on){recArmed=on;$('recArm').setAttribute('aria-pressed',String(on));
   if(!rec)$('recMsg').textContent=on?'Armed: press Play (or Space) to record from this position.':REC_HINT}
 $('recArm').onclick=()=>{if(!recArmed&&!line.length){$('recMsg').textContent='Load or play a line first.';return}armRec(!recArmed)};$('previewBtn').onclick=()=>startRec(false);$('stopTake').onclick=()=>stopRec();
-addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(rec)stopRec();else if(recArmed)armRec(false)});
+addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(ed){edEsc(e);return}if(rec)stopRec();else if(recArmed)armRec(false)});
 
 /* ---------- move effects: check (the king shudders, red rings pulse out), checkmate (it shudders, then topples over) ---------- */
 // an effect waits until the move has landed (the hand, fish or glide is done), so it plays on the finished position
