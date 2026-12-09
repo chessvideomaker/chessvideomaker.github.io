@@ -228,6 +228,7 @@ details.more>.crowns{margin:6px 0 10px}
     <button id="emblemBtn" class="sw" role="switch" aria-checked="true" title="Show or hide the timeskipchess and chess atlas emblems">Emblems<i aria-hidden="true"></i></button>
     <button id="soundBtn" class="sw" role="switch" aria-checked="true" title="Move sounds, here and in the saved video">Sound<i aria-hidden="true"></i></button>
     <button id="narrBtn" class="sw" role="switch" aria-checked="true" title="A voice explains the preset videos, here and in the saved video">Narrator<i aria-hidden="true"></i></button>
+ <button id="capBtn" class="sw" role="switch" aria-checked="true" title="Words of the narration typed on screen, here and in the saved video">Captions<i aria-hidden="true"></i></button>
   </div>
   <div class="row2 shows" role="group" aria-label="The world around the board">
     <button id="worldRoom" aria-pressed="true" title="The table in a dark room, on a plank floor">Room</button>
@@ -2004,6 +2005,7 @@ const CAP={word:.26,group:3,type:.2,fade:.2,y:.7,size:.072,min:22,max:88,stroke:
 const cap={text:'',t:0,a:0,word:CAP.word}; // word: seconds between words popping in; a voiced line spreads them over its speech
 const isMoveWord=w=>/^(O-O(-O)?|[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](=?[QRBN])?)[+#]?[!?]*[.,:;…]?$/.test(w);
 function capGroups(words){const out=[];let g=[];words.forEach((w,i)=>{g.push(i);if(g.length===CAP.group||/[.!?…]$/.test(w)){out.push(g);g=[]}});if(g.length)out.push(g);return out}
+let capsOn=true; // the Captions switch
 function drawCaption(ctx,W,H,k){ // k: canvas pixels per CSS pixel of the view
   const fs=Math.min(CAP.max,Math.max(CAP.min,CAP.size*Math.min(W,H)/k))*k,words=cap.text.split(' ');
   const said=Math.min(words.length-1,Math.max(0,Math.floor(cap.t/cap.word))),group=capGroups(words).find(g=>g.includes(said)); // the group the voice is in
@@ -2026,7 +2028,7 @@ function updateSubtitle(dt){const want=busy()?'':(ply?line[ply-1]?.note:startNot
   else if(want){cap.t+=dt;cap.a=1}else if(cap.text){cap.t+=dt;cap.a=Math.max(0,cap.a-dt/CAP.fade);if(!cap.a)cap.text=''}
   const r=devicePixelRatio||1,W=Math.round(fig.clientWidth*r),H=Math.round(fig.clientHeight*r);
   if(subCv.width!==W||subCv.height!==H){subCv.width=W;subCv.height=H}
-  const c=subCv.getContext('2d');if(!cap.text&&!subCv.dirty)return;c.clearRect(0,0,W,H);subCv.dirty=!!cap.text;if(cap.text)drawCaption(c,W,H,r)}
+  const c=subCv.getContext('2d'),on=capsOn&&!!cap.text;if(!on&&!subCv.dirty)return;c.clearRect(0,0,W,H);subCv.dirty=on;if(on)drawCaption(c,W,H,r)}
 /* the narrator's voice: each line is a short recording, played through the master gain (so the Sound switch and the saved video's
    sound take it too) when its caption appears; Play and takes wait for it (voiceLeft) */
 const NARR={after:350,load:4000,arrowMin:450,arrowMax:1200}; // ms; arrows on a narrated move share out the line instead of adding silence // ms of quiet after a line before the next move; the longest a take waits for the lines to load
@@ -2106,7 +2108,7 @@ function videoFrame(){
     ctx.save();ctx.font=`800 ${fs}px "Libre Franklin",sans-serif`;ctx.fillStyle='#fff4e0';ctx.textAlign='center';ctx.textBaseline='top';
     ctx.shadowColor='rgba(0,0,0,.8)';ctx.shadowBlur=12*k;ctx.shadowOffsetY=2*k;
     wrapText(ctx,text,w*.88).forEach((l,i)=>ctx.fillText(l,w/2,h*.07+i*fs*1.1));ctx.restore()}
-  if(cap.text)drawCaption(ctx,w,h,w/fig.clientWidth); // the caption, as on screen
+  if(capsOn&&cap.text)drawCaption(ctx,w,h,w/fig.clientWidth); // the caption, as on screen
   const f=+getComputedStyle(fadeEl).opacity;
   if(f>0){ctx.globalAlpha=f;ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);ctx.globalAlpha=1}
 }
@@ -2759,6 +2761,7 @@ $('plaqueOn').value=plaqueOn?'1':'0';
 $('plaqueOn').onchange=e=>{plaqueOn=e.target.value==='1';lsSet('chess3d-plaque',e.target.value);plaque.line=null};
 onOffButton('emblemBtn','chess3d-emblem',v=>emblemRun.on=v,emblemRise);
 onOffButton('narrBtn','chess3d-narrator',v=>{narr.on=v;if(!v)stopVoice()});
+onOffButton('capBtn','chess3d-captions',v=>{capsOn=v}); // the voice goes on without them
 onOffButton('soundBtn','chess3d-sound',v=>{SND.on=v;if(sndOut)sndOut.gain.value=v?SND.vol:0},on=>{if(on)cue('clack')});
 
 /* ---------- the world around the table: the dark room (its plank floor), an alternate dimension, or underwater (further down) ----------
