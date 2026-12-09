@@ -43,7 +43,6 @@ aside h2{font-size:17px;margin:0 0 8px}
 #moves span[data-p]:hover{outline:1px solid var(--brass)}
 #moves .ahead{color:var(--mute)}
 #moves .cur{background:var(--brass);color:#1a120b}
-#markBril[aria-pressed="true"]{background:#1db9a4;border-color:#1db9a4;color:#04302a}
 .c2.bril::before{content:"!!";position:absolute;z-index:3;right:-8%;top:-8%;width:46%;height:46%;border-radius:50%;background:#1db9a4;color:#fff;font:800 2.6cqmin/1 "Libre Franklin",sans-serif;display:grid;place-items:center;box-shadow:0 1px 4px rgba(0,0,0,.4)}
 .c2.last.brilsq{box-shadow:inset 0 0 0 100cqmin rgba(29,185,164,.45)}
 .linebox{display:grid;gap:8px;margin-bottom:12px}
@@ -72,6 +71,8 @@ body.rec .fig[data-frame="1:1"]{height:auto;width:min(100vw,100vh)}
 .fig[data-frame="16:9"]{aspect-ratio:16/9;height:auto;min-height:0;align-self:start}
 #caption{position:absolute;left:6%;right:6%;top:7%;z-index:3;text-align:center;font:800 clamp(20px,5.5cqmin,64px)/1.1 "Libre Franklin",sans-serif;color:#fff4e0;text-shadow:0 2px 12px rgba(0,0,0,.8);pointer-events:none}
 .fig{container-type:size}
+#subtitle{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #fadeBlack{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;z-index:4}
 body.rec{background:#000;overflow:hidden}
 /* the way out of a take: the page is hidden then, and the video is drawn from the canvas, so this button never shows in it */
@@ -126,7 +127,10 @@ aside[hidden]{display:none}
 #flat[aria-pressed=true],#hd[aria-pressed=true],.shows button[aria-pressed=true]{background:var(--brass);color:#1d1510;border-color:var(--brass)}
 /* one calm button size in the panel */
 aside button{min-height:40px;padding:0 10px;font-size:14px}
-#recBtn{min-height:48px;font-size:16px}
+#recBtn,#recArm{min-height:48px;font-size:15px}
+#recArm[aria-pressed="true"]{background:#b3261e;border-color:#b3261e;color:#fff;animation:armed 1.2s ease-in-out infinite}
+@keyframes armed{50%{box-shadow:0 0 0 4px rgb(179 38 30/.35)}}
+@media(prefers-reduced-motion:reduce){#recArm[aria-pressed="true"]{animation:none}}
 .wide{grid-column:1/-1}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:14px}
 .row2 button{white-space:nowrap;padding:0 6px;font-size:13px}
@@ -171,6 +175,7 @@ details.more>.crowns{margin:6px 0 10px}
   <div class="fig" id="fig">
     <div id="loading">Setting up the board…</div>
     <div id="caption" hidden></div>
+    <canvas id="subtitle" aria-hidden="true"></canvas><p id="subtitleText" class="sr" aria-live="polite"></p>
     <div id="fadeBlack" aria-hidden="true"></div>
     <div id="promo"><div><p>Promote pawn to</p><span id="promoBtns"></span></div></div>
   </div>
@@ -192,10 +197,7 @@ details.more>.crowns{margin:6px 0 10px}
   </div>
   <ol id="moves"><li class="empty">No moves yet</li></ol>
   <p id="gradeMsg" class="msg" aria-live="polite"></p>
-  <div class="row2">
-    <button id="markBril" aria-pressed="false" disabled title="Make the last move brilliant (!!), or not, whatever the engine graded it">!! Brilliant</button>
-    <button id="clearArrows" title="Remove the arrows and circles drawn on this move">Clear arrows</button>
-  </div>
+  <button id="clearArrows" title="Remove the arrows and circles drawn on this move">Clear arrows</button>
 
   <h2>Camera</h2>
   <div class="crowns">
@@ -216,7 +218,10 @@ details.more>.crowns{margin:6px 0 10px}
     <label for="recTitle">Title <input id="recTitle" type="text" placeholder="Shown on screen"></label>
     <label for="frame">Frame <select id="frame"><option value="full">Fill</option><option value="sh">9:16 Shorts</option><option value="wide">16:9</option><option value="sq">1:1</option></select></label>
     <label for="speed">Pace <select id="speed"><option value="1.1">Fast</option><option value="2" selected>Normal</option><option value="3.2">Slow</option></select></label>
-    <button id="recBtn" title="The take fades up from black, plays the line from move 1 and is saved as a video file. Esc cancels.">● Record</button>
+    <div class="row2 recRow">
+      <button id="recBtn" title="Record now: the take fades up from black, plays the line from move 1 and is saved as a video file. Esc cancels.">● Record now</button>
+      <button id="recArm" aria-pressed="false" title="Record on Play: the next press of Play (or Space) starts the take from the position on the board. Press again to call it off.">● On Play</button>
+    </div>
     <p id="recMsg" aria-live="polite">Saves a video file when the take ends. Esc cancels.</p>
   </div>
 
@@ -240,6 +245,8 @@ details.more>.crowns{margin:6px 0 10px}
       <label for="arrowStyle">Arrows <select id="arrowStyle"><option value="straight">Straight</option><option value="arc">Arc</option></select></label>
       <label for="bookArrows">Book <select id="bookArrows" title="On the first moves of a line, arrows for the moves the named openings play there (the most played first, up to 5); the line's own move is solid"><option value="3">First 3 moves</option><option value="0">Off</option></select></label>
       <label for="autoArrows">Auto <select id="autoArrows"><option value="off">Off</option><option value="check">Checks</option><option value="next">Checks + next</option></select></label>
+      <label for="evalOn" title="An advantage bar on the table beside the board, as the engine sees the position on the board">Advantage <select id="evalOn"><option value="1">Shown</option><option value="0">Hidden</option></select></label>
+      <label for="sheetOn" title="A scoresheet on the table beside the board: the moves played so far, with their grades">Move list <select id="sheetOn"><option value="1">Shown</option><option value="0">Hidden</option></select></label>
       <label for="plaqueOn" title="A nameplate on the table naming the opening the line is in">Opening name <select id="plaqueOn"><option value="1">Shown</option><option value="0">Hidden</option></select></label>
       <label for="gradeShow" title="Move grades from Stockfish: icons in the move list, and a badge over the piece that moved">Grades <select id="gradeShow"><option value="all">All moves</option><option value="key">Key moves</option><option value="off">Off</option></select></label>
       <label for="crownW">White ♔ <select id="crownW"></select></label>
@@ -636,7 +643,7 @@ function updateEyes(dt){
     M.color.copy(EYE_WHITE).lerp(EYE_RED,k);M.emissive.setRGB(k*pulse,0,0);M.clearcoat=1-.8*k;M.envMapIntensity=1-.7*k;
     const B=EYE_BUBBLE[c];B.opacity=bubbleMat.opacity*(1-.7*k);B.envMapIntensity=bubbleMat.envMapIntensity*(1-.8*k)} // the bubble's shine would wash the red pink
   if(watched){watched.getWorldPosition(_eT);_eT.y+=G.lift}
-  const brilId=isBrilliant()&&watched?watched.userData.id:null; // checked every frame: the !! button and grades arriving from the engine change it without a move
+  const brilId=isBrilliant()&&watched?watched.userData.id:null; // checked every frame: grades arriving from the engine change it without a move
   if(brilId!==bril.id){bril.id=brilId;bril.t=0}else bril.t+=dt;
   brilGlow.visible=bril.id!=null&&!!lastMove;
   if(brilGlow.visible){const[x,z]=xz(lastMove.to);brilGlow.position.set(x,markGroup.position.y+.008,z)}
@@ -951,7 +958,6 @@ function ui(){gradeLine(); // starts grading a changed line (returns at once whe
   else if(state.half>=100){over=true;st.className='over';st.textContent='Draw. 50-move rule'}
   else{st.textContent=chk?`${side} is in check`:`${side} to move`;if(chk)st.className='check'}
   $('undo').disabled=!history.length;
-  const bm=$('markBril');bm.disabled=!ply;bm.setAttribute('aria-pressed',String(isBrilliant()));
   const ol=$('moves');
   if(!line.length)ol.innerHTML='<li class="empty">No moves yet</li>';
   else{const cells=line.map((x,i)=>`<span data-p="${i}" class="${i<ply?'':'ahead'}${i===ply-1?' cur':''}">${x.san}${gradeIcon(i)}</span>`);
@@ -1013,9 +1019,9 @@ $('reset').onclick=()=>{endReach();newGame()};
 $('pieceSpeed').oninput=e=>{pieceSpeed=+e.target.value;$('pieceSpeedOut').textContent=pieceSpeed?`${pieceSpeed.toFixed(1).replace(/\.0$/,'')}×`:'0× (frozen)'};
 $('mover').onchange=e=>{endReach();mover=e.target.value};
 // an on/off button for part of the scene, remembered between visits (on unless turned off)
-function onOffButton(id,key,set,after){let on=lsGet(key)!=='0';const b=$(id),show=()=>b.setAttribute('aria-pressed',String(on));set(on);show();
+function onOffButton(id,key,set,after,dflt=true){const v=lsGet(key);let on=v==null?dflt:v!=='0'; /* dflt: before it was ever pressed */const b=$(id),show=()=>b.setAttribute('aria-pressed',String(on));set(on);show();
   b.onclick=()=>{on=!on;set(on);show();lsSet(key,on?'1':'0');after?.(on)}}
-onOffButton('figureBtn','chess3d-figure',v=>figureOn=v,on=>{if(!on)endReach()});
+onOffButton('figureBtn','chess3d-figure',v=>figureOn=v,on=>{if(!on)endReach()},false); // off until turned on
 $('pieceSet').value=pieceSet;
 $('pieceSet').onchange=e=>{pieceSet=e.target.value;lsSet('chess3d-pieces',pieceSet);rebuildPieces()};
 function rebuildPieces(){endReach();land();clearFx(); // finish any move in flight, then rebuild every piece in place
@@ -1028,7 +1034,7 @@ for(const[c,id]of[['w','crownW'],['b','crownB']]){
     lsSet('chess3d-crowns',JSON.stringify(crownChoice));
     for(const g of meshes.values())if(g.userData.kc===c)dressKing(g)};
 }
-$('flip').onclick=()=>{flipped=!flipped;camHome();drawMarks()};
+$('flip').onclick=()=>{flipped=!flipped;flipTable();camHome();drawMarks()};
 $('hd').onclick=()=>{if(!composer)return;hd=!hd;$('hd').setAttribute('aria-pressed',hd);
   sun.shadow.mapSize.setScalar(hd?4096:2048);sun.shadow.map?.dispose();sun.shadow.map=null;
   for(const mt of [mats.w,mats.b,toon.w,toon.b,topMat,sideMat])mt.needsUpdate=true};
@@ -1177,12 +1183,30 @@ function noiseHit(c,t,dur,type,freq,q,gain){ // a burst of noise that dies away,
 function tone(c,t,{f0,f1=f0,dur,gain,type='sine',attack=.004}){ // one note, optionally sliding from f0 to f1
   const o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.setValueAtTime(f0,t);if(f1!==f0)o.frequency.exponentialRampToValueAtTime(f1,t+dur);
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(gain,t+attack);g.gain.exponentialRampToValueAtTime(.0005,t+dur);o.connect(g).connect(sndOut);o.start(t);o.stop(t+dur+.02)}
+// a wooden piece meeting the board: a sharp tick, the board's few wooden resonances ringing briefly, and the soft thump of the felt base.
+// Each hit is a little different, as real ones are. pitch scales the resonances (lower = heavier piece), weight the thump
+const WOOD_MODES=[[410,.09,.5],[930,.05,.34],[1720,.032,.2],[2950,.02,.11]]; // [Hz, seconds to die away, level]
+const jit=(v,a)=>v*(1+(Math.random()*2-1)*a);
+function woodHit(c,t,{pitch=1,weight=1,gain=1}={}){
+  noiseHit(c,t,.006,'highpass',3200,.7,.55*gain);                                   // the tick of the contact
+  for(const[f,d,l]of WOOD_MODES){const o=c.createOscillator(),g=c.createGain(),fq=jit(f*pitch,.05);o.frequency.value=fq;
+    g.gain.setValueAtTime(l*gain*.6,t);g.gain.exponentialRampToValueAtTime(.0004,t+jit(d,.15));o.connect(g).connect(sndOut);o.start(t);o.stop(t+d*1.3+.02)}
+  noiseHit(c,t,.03,'lowpass',320,.7,.7*weight*gain)}                                  // the felt base
+// the crunch of a capture, like a bite into an apple: one crack, then a quick spray of crisp grains that thin out, over a moist low chomp
+function crunch(c,t){
+  noiseHit(c,t,.008,'bandpass',3600,.9,1.1);
+  const grains=11+Math.floor(Math.random()*5);
+  for(let i=0;i<grains;i++){const u=i/grains,at=t+.006+.15*u*u+Math.random()*.012; // denser at the start
+    noiseHit(c,at,.003+Math.random()*.006,'bandpass',2000+Math.random()*4200,1.2+Math.random()*1.5,(1-u*.75)*(.45+Math.random()*.5))}
+  noiseHit(c,t+.004,.07,'lowpass',650,.8,.55)}
 const CUES={
-  clack:(c,t)=>{noiseHit(c,t,.05,'bandpass',2600,1.2,.9);tone(c,t,{f0:950,f1:700,dur:.06,gain:.22})},                 // a wooden piece set down
-  knock:(c,t)=>{noiseHit(c,t,.09,'bandpass',1100,1,1.1);tone(c,t,{f0:210,f1:120,dur:.14,gain:.5});noiseHit(c,t+.035,.05,'bandpass',2300,1.4,.45)}, // a capture: heavier, and the taken piece rattles
+  clack:(c,t)=>woodHit(c,t,{pitch:jit(1,.04)}),                                                                    // a piece set down
+  knock:(c,t)=>{woodHit(c,t,{pitch:.85,weight:1.4,gain:.9});crunch(c,t+.01)},                                       // a capture
   check:(c,t)=>{tone(c,t,{f0:1320,dur:.5,gain:.16,type:'triangle'});tone(c,t+.09,{f0:1760,dur:.45,gain:.11,type:'triangle'})},
-  mate:(c,t)=>{tone(c,t,{f0:90,f1:38,dur:1.1,gain:.9,attack:.01});noiseHit(c,t,.5,'lowpass',500,.7,.8);                  // the king hits the board
-    for(const f of[220,262,330])tone(c,t+.05,{f0:f,dur:1.8,gain:.06,type:'triangle',attack:.04})},
+  mate:(c,t)=>{woodHit(c,t,{pitch:.8,gain:.7});woodHit(c,t+.11,{pitch:.7,weight:1.6,gain:.9});noiseHit(c,t+.2,.09,'bandpass',900,1,.35); // the king tips, hits, rolls
+    const b=t+.24;tone(c,b,{f0:72,f1:34,dur:1.6,gain:.95,attack:.008});noiseHit(c,b,.7,'lowpass',380,.7,.9);           // a deep boom
+    for(const[k,e]of[[0,1],[.2,.35],[.4,.14]])for(const[m,l,d]of[[1,.16,2.6],[2.76,.07,1.6],[5.4,.035,.9]])           // a dark bell, and its echo off the room
+      tone(c,b+.02+k,{f0:98*m,dur:d,gain:l*e,attack:.003})},
   brilliant:(c,t)=>[880,1109,1319,1760].forEach((f,i)=>tone(c,t+i*.07,{f0:f,dur:.7,gain:.12,type:'triangle'})),
   great:(c,t)=>[988,1319].forEach((f,i)=>tone(c,t+i*.08,{f0:f,dur:.5,gain:.11,type:'triangle'})),
   mistake:(c,t)=>tone(c,t,{f0:620,f1:430,dur:.35,gain:.1,type:'triangle'}),
@@ -1611,7 +1635,9 @@ const TRAPS=[
 const TRAP_IDEAS={
   'Scholar\'s Mate':{3:'[%cal Yc4f7][%csl Rf7]',5:'[%cal Rh5f7,Yc4f7][%csl Rf7]',6:'[%cal Rh5f7][%csl Rf7]'},
   'Fool\'s Mate':{2:'[%cal Yd8h4]',3:'[%cal Rd8h4,Rh4e1][%csl Re1]'},
-  'Legal\'s Mate':{6:'[%cal Rg4d1][%csl Yf3]',9:'[%cal Rg4d1,Yc4f7,Yc3d5]',10:'[%cal Yc4f7][%csl Rf7]',12:'[%cal Yc3d5,Ye5d7][%csl Re7]'},
+  'Legal\'s Mate':{1:'A trap first played around 1750. Watch the pin.',4:'The Philidor Defense: solid, for now.',6:'[%cal Rg4d1][%csl Yf3] Bg4 pins the knight to the queen.',
+    7:'White develops as if nothing is wrong.',8:'g6? Black misses the threat.',9:'[%cal Rg4d1,Yc4f7,Yc3d5] Nxe5!! White breaks the pin and gives away the queen.',
+    10:'[%cal Yc4f7][%csl Rf7] Black grabs the queen…',11:'Bxf7+! The king has just one square.',12:'[%cal Yc3d5,Ye5d7][%csl Re7] Ke7 is forced.',13:'Nd5#. Three minor pieces checkmate the king!'},
   'Fried Liver Attack':{7:'[%cal Yg5f7,Yc4f7][%csl Rf7]',10:'[%cal Rg5f7][%csl Rf7]',12:'[%cal Yd1f3]',15:'[%cal Rc3d5,Rf3d5,Rc4d5][%csl Rd5]'},
   'Blackburne Shilling Trap':{6:'[%cal Yf3e5][%csl Ye5]',8:'[%cal Rg5g2,Rg5e5]',10:'[%cal Rg2h1]',13:'[%cal Rd4f3][%csl Re1]'},
   'Elephant Trap':{7:'[%cal Rg5d8][%csl Yf6]',11:'[%cal Yg5d8,Yc3d5]',12:'[%cal Yf8b4,Rb4e1][%csl Yd8]',18:'[%csl Yd5]'},
@@ -1672,12 +1698,14 @@ function goTo(n,b=0){
   for(let i=0;i<n;i++){const{m,promoT}=line[i],next=apply(state,m,promoT);moveList.push(line[i].san);history.push({state,lastMove,cap:next.captured});state=next;lastMove=m}
   ply=n;beat=Math.max(0,Math.min(arrowsAt(n).length,b));sync(true);settleFx();ui();
 }
+// a PGN comment's words, its [%cal]/[%csl] commands left out: the caption shown once that move has landed
+const noteOf=cmt=>cmt.replace(/\[%[^\]]*\]/g,' ').replace(/\s+/g,' ').trim();
 function loadText(text){
   const{fen,tokens,cmts}=tokenize(text);startMarks=[];
   let s;try{startFEN=fen;s=startState()}catch(e){startFEN=null;line=[];return 'FEN: '+e.message}
   const out=[];
   for(const tok of tokens){
-    if(tok[0]==='\u0001'){const pm=tok.match(/^\u0001(\d+)(.*)$/),mk=parseMarks(cmts[+pm[1]]||'');if(pm[2]&&out.length&&!out.at(-1).nag)out.at(-1).nag=pm[2]; /* "{...} $1" glues the glyph on */if(mk.length){if(out.length)out.at(-1).marks=[...(out.at(-1).marks||[]),...mk];else startMarks.push(...mk)}continue}
+    if(tok[0]==='\u0001'){const pm=tok.match(/^\u0001(\d+)(.*)$/),mk=parseMarks(cmts[+pm[1]]||''),note=noteOf(cmts[+pm[1]]||'');if(note&&out.length)out.at(-1).note=out.at(-1).note?out.at(-1).note+' '+note:note;if(pm[2]&&out.length&&!out.at(-1).nag)out.at(-1).nag=pm[2]; /* "{...} $1" glues the glyph on */if(mk.length){if(out.length)out.at(-1).marks=[...(out.at(-1).marks||[]),...mk];else startMarks.push(...mk)}continue}
     const r=matchMove(s,tok),i=out.length;
     if(!r){line=out;return`Move ${i+1} (“${tok}”) is not legal in that position. Loaded the first ${i} moves.`}
     const next=apply(s,r.m,r.promoT),nag=tok.match(/(!!|\?\?|!\?|\?!|!|\?)$/)?.[1];out.push({...r,san:san(s,r.m,r.promoT,next),...(nag&&{nag}),...(nag==='!!'&&{userBril:true})});s=next}
@@ -1751,7 +1779,9 @@ $('openSearch').addEventListener('keydown',e=>{const n=Math.min(pickHits.length,
   else if(e.key==='Escape'&&pickOpen()){showPick(false);e.preventDefault();e.stopPropagation()}});
 $('openList').addEventListener('mousedown',e=>e.preventDefault()); // keep focus in the box while picking
 $('openList').addEventListener('click',e=>{const li=e.target.closest('[data-i]');if(li)choosePick(+li.dataset.i)});
-function linePGN(){const off=lineStart.turn==='b'?1:0,txt=line.map((x,i)=>{const k=i+off;return(k%2===0?`${lineStart.fm+(k>>1)}. `:(i===0?`${lineStart.fm}... `:''))+x.san+(x.nag||'')+marksPGN(x.marks)}).join(' ');
+// a move's comment: its arrows and circles, then its caption
+function commentPGN(x){const m=marksPGN(x.marks),n=(x.note||'').replace(/[{}]/g,'');if(!n)return m;return m?m.slice(0,-1)+' '+n+'}':` {${n}}`}
+function linePGN(){const off=lineStart.turn==='b'?1:0,txt=line.map((x,i)=>{const k=i+off;return(k%2===0?`${lineStart.fm+(k>>1)}. `:(i===0?`${lineStart.fm}... `:''))+x.san+(x.nag||'')+commentPGN(x)}).join(' ');
   return(startFEN?`[FEN "${startFEN}"]\n`:'')+marksPGN(startMarks).trimStart()+(startMarks.length?' ':'')+txt}
 $('copyLine').onclick=()=>{if(!line.length&&!startFEN){$('lineMsg').textContent='No moves to copy yet.';return}
   const full=linePGN();$('lineIn').value=full;navigator.clipboard?.writeText(full).then(()=>{$('lineMsg').textContent='Copied the line.';$('lineMsg').className='msg'},()=>{})};
@@ -1775,7 +1805,11 @@ function stopPlay(){if(playing){clearTimeout(playing.t);playing=null;$('play').t
 // The hand or the fish can take longer than that, so the board also keeps half of it after the piece is down
 const RHYTHM={move:.5,capture:.8,check:.95,grade:1.25,mate:1,before:.35,afterLanding:.5};
 const dramatic=()=>$('rhythm').value!=='even';
-function moveGap(moved){const base=+$('speed').value*1000;if(!dramatic())return base;
+// a captioned move holds long enough to read it: a lead, then a little per word (ms)
+const CAPTION={lead:900,perWord:330};
+function moveGap(moved){const g=rhythmGap(moved),note=moved&&line[ply-1]?.note;
+  return note?Math.max(g,CAPTION.lead+note.split(' ').length*CAPTION.perWord):g}
+function rhythmGap(moved){const base=+$('speed').value*1000;if(!dramatic())return base;
   const next=beat>=arrowsAt(ply).length&&ply<line.length?beatKind(ply):null; // the next step plays a move, not an arrow
   return base*((moved?RHYTHM[beatKind(ply-1)]:1)+(next==='grade'||next==='check'||next==='mate'?RHYTHM.before:0))}
 function playLine(onDone){
@@ -1790,7 +1824,7 @@ function playLine(onDone){
     const g=moveGap(ply!==p0);playing.landed=-Infinity;playing.after=dramatic()?g*RHYTHM.afterLanding:0;playing.t=setTimeout(tick,g)};
   playing.t=setTimeout(tick,250);return true;
 }
-$('play').onclick=()=>{if(playing){stopPlay();return}if(atEnd())goTo(0);playLine()};
+$('play').onclick=()=>{if(recArmed&&!rec){startRec(true,atEnd()?0:ply);return}if(playing){stopPlay();return}if(atEnd())goTo(0);playLine()};
 $('moves').onclick=e=>{const sp=e.target.closest('[data-p]');if(sp)goTo(+sp.dataset.p+1)};
 addEventListener('keydown',e=>{const tag=e.target.tagName;if(rec||e.ctrlKey||e.metaKey||e.altKey||/^(INPUT|TEXTAREA|SELECT)$/.test(tag)||(e.key===' '&&(tag==='BUTTON'||tag==='SUMMARY')))return; // Space on a button or a section header does its own thing
   if(e.key==='ArrowLeft'){back();e.preventDefault()}else if(e.key==='ArrowRight'){$('navFwd').click();e.preventDefault()}
@@ -1830,12 +1864,38 @@ let rec=null,frame='full',vid=null;
 const FRAMES={full:'',sh:'9:16',wide:'16:9',sq:'1:1'};
 function setFrame(k){frame=k;fig.dataset.frame=FRAMES[k];requestAnimationFrame(()=>{resize();camHome(true)})}
 $('frame').onchange=e=>setFrame(e.target.value);
-const fadeEl=$('fadeBlack'),capEl=$('caption');
+const fadeEl=$('fadeBlack'),capEl=$('caption'),subCv=$('subtitle');
+/* captions, as on YouTube Shorts: heavy white words with a thick black outline in the lower third, each popping in a moment after the
+   last; chess moves (Nxe5!!, Bxf7+) in yellow. One drawing serves the screen (a canvas over the view) and the saved video */
+const CAP={word:.11,pop:.16,fade:.2,y:.7,size:.062,min:20,max:76,stroke:.2,hl:'#ffd23f',maxW:.84};
+const cap={text:'',t:0,a:0};
+const isMoveWord=w=>/^(O-O(-O)?|[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](=?[QRBN])?)[+#]?[!?]*[.,:;…]?$/.test(w);
+function drawCaption(ctx,W,H,k){ // k: canvas pixels per CSS pixel of the view
+  const fs=Math.min(CAP.max,Math.max(CAP.min,CAP.size*Math.min(W,H)/k))*k,words=cap.text.split(' ');
+  ctx.save();ctx.font=`800 ${fs}px "Libre Franklin",Arial,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';ctx.miterLimit=2;
+  const sp=ctx.measureText(' ').width,lines=[];let cur=[],cw=0;
+  words.forEach((w,i)=>{const ww=ctx.measureText(w).width;if(cur.length&&cw+sp+ww>W*CAP.maxW){lines.push({cur,cw});cur=[];cw=0}cw+=(cur.length?sp:0)+ww;cur.push({w,i,ww})});
+  if(cur.length)lines.push({cur,cw});
+  const lh=fs*1.18,top=H*CAP.y-lines.length*lh/2;
+  lines.forEach((l,li)=>{let x=W/2-l.cw/2;const y=top+li*lh+lh/2;
+    for(const{w,i,ww}of l.cur){const age=cap.t-i*CAP.word;if(age>=0){const u=Math.min(1,age/CAP.pop),s=1+.3*(1-u)*(1-u);
+      ctx.save();ctx.globalAlpha=cap.a*Math.min(1,u*1.6);ctx.translate(x+ww/2,y);ctx.scale(s,s);
+      ctx.shadowColor='rgba(0,0,0,.55)';ctx.shadowBlur=fs*.18;ctx.shadowOffsetY=fs*.06;ctx.lineWidth=fs*CAP.stroke;ctx.strokeStyle='#000';ctx.strokeText(w,0,0);
+      ctx.shadowColor='transparent';ctx.fillStyle=isMoveWord(w)?CAP.hl:'#fff';ctx.fillText(w,0,0);ctx.restore()}
+      x+=ww+sp}});
+  ctx.restore()}
+// the caption of the move on the board, once it has landed; it fades as the next move starts
+function updateSubtitle(dt){const want=busy()?'':(ply&&line[ply-1]?.note)||'';
+  if(want&&want!==cap.text){cap.text=want;cap.t=0;cap.a=1;$('subtitleText').textContent=want}
+  else if(want){cap.t+=dt;cap.a=1}else if(cap.text){cap.t+=dt;cap.a=Math.max(0,cap.a-dt/CAP.fade);if(!cap.a)cap.text=''}
+  const r=devicePixelRatio||1,W=Math.round(fig.clientWidth*r),H=Math.round(fig.clientHeight*r);
+  if(subCv.width!==W||subCv.height!==H){subCv.width=W;subCv.height=H}
+  const c=subCv.getContext('2d');if(!cap.text&&!subCv.dirty)return;c.clearRect(0,0,W,H);subCv.dirty=!!cap.text;if(cap.text)drawCaption(c,W,H,r)}
 const fadeTo=(on,ms)=>{fadeEl.style.transition=`opacity ${ms}ms ease`;fadeEl.style.opacity=on?1:0};
 const wait=ms=>new Promise(r=>{rec.timer=setTimeout(r,ms)});
 async function take(){
   const R=rec;if(!R)return;
-  fadeTo(true,0);stopPlay();goTo(0);emblemRise();camTake(Math.max(CAM.reveal.min,+$('leadIn').value+.6)); // the emblem comes up out of the table again in every take; the director starts over
+  fadeTo(true,0);stopPlay();goTo(R.from);if(!R.from)emblemRise();camTake(Math.max(CAM.reveal.min,+$('leadIn').value+.6)); // the emblem comes up out of the table again in every take; the director starts over
   capEl.textContent=$('recTitle').value.trim();capEl.hidden=!capEl.textContent;
   await wait(120);if(rec!==R)return;fadeTo(false,600);
   await wait(+$('leadIn').value*1000);if(rec!==R)return;
@@ -1846,13 +1906,13 @@ async function take(){
   if($('loop').value==='1'&&!vid)take();else stopRec(true); // a video file is one take
 }
 const REC_HINT='Saves a video file when the take ends. Esc cancels.';
-async function startRec(save=true){ // save=false: a preview, the same take without the file
+async function startRec(save=true,from=0){ // save=false: a preview, the same take without the file; from: the ply it starts at
   snd(); // wake the sound while this click still counts as one
   if(rec)return;
   if(!line.length){$('recMsg').textContent='Load or play a line first.';return}
   if(save&&!videoType()){$('recMsg').textContent='This browser cannot save video. Use Chrome or Edge.';return}
   if(flat)setFlat(false);
-  rec={timer:0,save};document.body.classList.add('rec');sel=-1;targets=[];
+  rec={timer:0,save,from:from<line.length?from:0};armRec(false);document.body.classList.add('rec');sel=-1;targets=[];
   const stopB=$('stopTake');stopB.textContent=save?'■ Cancel recording':'■ Stop preview';stopB.title=(save?'Stop without saving':'Stop the preview')+' (Esc)';stopB.focus();
   await new Promise(requestAnimationFrame);if(!rec)return; // the clean layout is in place
   if(save)startVideo();else $('recMsg').textContent='Previewing the take. Esc stops.';
@@ -1893,6 +1953,7 @@ function videoFrame(){
     ctx.save();ctx.font=`800 ${fs}px "Libre Franklin",sans-serif`;ctx.fillStyle='#fff4e0';ctx.textAlign='center';ctx.textBaseline='top';
     ctx.shadowColor='rgba(0,0,0,.8)';ctx.shadowBlur=12*k;ctx.shadowOffsetY=2*k;
     wrapText(ctx,text,w*.88).forEach((l,i)=>ctx.fillText(l,w/2,h*.07+i*fs*1.1));ctx.restore()}
+  if(cap.text)drawCaption(ctx,w,h,w/fig.clientWidth); // the caption, as on screen
   const f=+getComputedStyle(fadeEl).opacity;
   if(f>0){ctx.globalAlpha=f;ctx.fillStyle='#000';ctx.fillRect(0,0,w,h);ctx.globalAlpha=1}
 }
@@ -1911,8 +1972,13 @@ function endVideo(save,why){
   mr.stop();
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&vid)stopRec(false,'Stopped, nothing saved: a video only records while its tab is in front.')});
-$('recBtn').onclick=()=>startRec(true);$('previewBtn').onclick=()=>startRec(false);$('stopTake').onclick=()=>stopRec();
-addEventListener('keydown',e=>{if(e.key==='Escape'&&rec)stopRec()});
+$('recBtn').onclick=()=>startRec(true);
+// Record on Play: armed, the next Play (button or Space) starts a saved take from the position on the board instead of just playing
+let recArmed=false;
+function armRec(on){recArmed=on;$('recArm').setAttribute('aria-pressed',String(on));
+  if(!rec)$('recMsg').textContent=on?'Armed: press Play (or Space) to record from this position.':REC_HINT}
+$('recArm').onclick=()=>{if(!recArmed&&!line.length){$('recMsg').textContent='Load or play a line first.';return}armRec(!recArmed)};$('previewBtn').onclick=()=>startRec(false);$('stopTake').onclick=()=>stopRec();
+addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(rec)stopRec();else if(recArmed)armRec(false)});
 
 /* ---------- move effects: check (the king shudders, red rings pulse out), checkmate (it shudders, then topples over) ---------- */
 // an effect waits until the move has landed (the hand, fish or glide is done), so it plays on the finished position
@@ -1939,6 +2005,7 @@ const GRADES={brilliant:['!!','#26c2a3','Brilliant'],great:['!','#5b8bb4','Great
   mistake:['?','#ff8f3d','Mistake'],blunder:['??','#e5402b','Blunder']};
 const KEY_GRADES=new Set(['brilliant','great','inaccuracy','mistake','blunder']);
 let gradeShow='all';gradeShow=lsGet('chess3d-grades')||'all';
+let advOn=lsGet('chess3d-evalbar')!=='0'; /* the advantage bar is shown: the engine evaluates the line for it even with grades off */
 const showBadge=g=>!!g&&(gradeShow==='all'||gradeShow==='key'&&KEY_GRADES.has(g));
 const uciOf=x=>sqName(x.m.from)+sqName(x.m.to)+(x.m.promo?(x.promoT||'Q').toLowerCase():'');
 function fenOf(s,fm){let rows=[];
@@ -1972,6 +2039,11 @@ async function evalFen(fen){const c=engine.cache.get(fen);if(c)return c;await en
   return new Promise(res=>{engine.queue.push({fen,res,lines:[]});enginePump()})}
 function engineCancel(){for(const j of engine.queue)j.res(null);engine.queue=[];if(engine.job&&!engine.job.stale){engine.job.stale=true;engine.w.postMessage('stop')}}
 // the mover's chance of winning, 0-1, from an engine line (scores are for the side to move)
+// a position's evaluation as the advantage bar shows it: White's win chance and the label (+1.3, M3, 1-0); E null when the game is over
+function evalAfter(pos,E){if(!E){const mated=inCheck(pos);return{w:mated?(pos.turn==='w'?0:1):.5,txt:mated?(pos.turn==='w'?'0-1':'1-0'):'½-½'}}
+  const l=E.lines[0],sg=pos.turn==='w'?1:-1;
+  if(l.mate!=null){const m=l.mate*sg;return{w:m>0?1:0,txt:'M'+Math.abs(l.mate)}}
+  const cp=l.cp*sg;return{w:1/(1+Math.exp(-.00368208*cp)),txt:(cp>=0?'+':'−')+Math.abs(cp/100).toFixed(1)}}
 const winP=l=>l.mate!=null?(l.mate>0?1:0):1/(1+Math.exp(-.00368208*l.cp));
 // static exchange: what side `by` nets by starting the captures on sq, both sides taking with their least valuable piece first
 // (pins ignored; a king never takes onto a guarded square); 0 if it should not start
@@ -2022,28 +2094,28 @@ function gradeMove(i,P,E0,E1){
   if((g==='best'||g==='excellent')&&!over&&wpPlayed>=B.after&&(wpBest<B.before||mateSac)&&sacrifice(s,n,x.m,mover)>=B.sac){base=g;g='brilliant'}
   else if(g==='best'&&isBest&&second&&wpBest-winP(second)>=GRADE.great.gap&&winP(second)<GRADE.great.below&&!recapture)g='great';
   return{g,base,before:wpBest,after:wpPlayed,best:best.pv[0]}}
-// what a move shows: the !! button overrides the engine either way
+// what a move shows: a !! written in the loaded line makes it brilliant whatever the engine says
 function gradeAt(i){const x=line[i];if(!x)return null;if(x.userBril===true)return'brilliant';const g=x.grade?.g||null;return x.userBril===false&&g==='brilliant'?x.grade.base||'best':g}
 const isBrilliant=()=>!!lastMove&&gradeAt(ply-1)==='brilliant';
 // grade the line in order; a changed line cancels the run and starts again (what is already graded stays)
 const grading={sig:null,run:0};
 function gradeMsg(t){const m=$('gradeMsg');if(m)m.textContent=t}
 async function gradeLine(){
-  const sig=(startFEN||'')+'|'+line.map(uciOf).join(' ')+'|'+gradeShow+'|'+named.length;if(sig===grading.sig)return;grading.sig=sig;
+  const sig=(startFEN||'')+'|'+line.map(uciOf).join(' ')+'|'+gradeShow+advOn+'|'+named.length;if(sig===grading.sig)return;grading.sig=sig;
   const run=++grading.run;engineCancel();
-  if(gradeShow==='off'){gradeMsg('');return}
+  if(gradeShow==='off'&&!advOn){gradeMsg('');return}
   if(engine.failed){gradeMsg('Grades are unavailable: the chess engine did not load.');return}
   if(!line.length){gradeMsg('');return}
   const L=line,P=[startState()];for(const x of L)P.push(apply(P.at(-1),x.m,x.promoT));
   const fm0=lineStart.fm,off=lineStart.turn==='b'?1:0,fen=k=>fenOf(P[k],fm0+Math.floor((k+off)/2));
-  const todo=L.map((x,k)=>k).filter(k=>L[k].grade?.book!==named.length);
+  const todo=L.map((x,k)=>k).filter(k=>L[k].grade?.book!==named.length||!L[k].grade.ev);
   let done=L.length-todo.length;
   if(todo.length)gradeMsg(`Grading moves… ${done}/${L.length}`);
   try{for(const k of todo){
       const over=!legal(P[k+1]).length,E0=await evalFen(fen(k));if(run!==grading.run)return;
       const E1=over||!E0?null:await evalFen(fen(k+1));if(run!==grading.run)return;
       if(!E0||!over&&!E1){if(engine.failed)throw new Error('engine stopped');return}
-      if(E0.lines.length&&(over||E1.lines.length))L[k].grade={...gradeMove(k,P,E0,E1),book:named.length};done++;if(done%8===0)saveEvals();
+      if(E0.lines.length&&(over||E1.lines.length))L[k].grade={...gradeMove(k,P,E0,E1),book:named.length,ev:evalAfter(P[k+1],E1),ev0:evalAfter(P[k],E0)};done++;if(done%8===0)saveEvals();
       gradeMsg(done<L.length?`Grading moves… ${done}/${L.length}`:'');gradeShown(k)}}
   catch(err){if(run!==grading.run)return;
     if(engine.failed){console.warn('Move grades unavailable',err);gradeMsg('Grades are unavailable: the chess engine did not load.')}
@@ -2058,7 +2130,7 @@ function dropBadge(){for(const o of[...fxTop.children]){fxTop.remove(o);o.materi
 // for a brilliant move (!!) sparks burst from it too
 const BRIL={pop:.35,spark:1.1,sparks:40,size:.95};
 const gradeTex={};let sparkTex=null;
-function gradeFx(s,instant,live=!instant){ // live: a move just played (or the !! button), so it gets its sound
+function gradeFx(s,instant,live=!instant){ // live: a move just played, so it gets its sound
   const gr=gradeAt(ply-1);if(!showBadge(gr))return;const g=meshes.get(s.b[lastMove.to]?.id);if(!g)return;if(live&&GRADE_CUE[gr])cue(GRADE_CUE[gr]);
   if(!gradeTex[gr]){const[sym,col]=GRADES[gr],c=mkCv(256);const x=c.getContext('2d');
     x.fillStyle='rgba(0,0,0,.35)';x.beginPath();x.arc(128,136,112,0,7);x.fill(); // soft drop shadow
@@ -2116,10 +2188,6 @@ function updateFx(dt){
   fxLive=fxLive.filter(f=>f.step(f,dt))}
 // a position shown without animation (rewind, jump, rebuilt pieces): a mated king already lies on its side, the move's grade badge is up (pop: animate it)
 function settleFx(pop=false){clearFx();if(inCheck(state)&&!legal(state).length)kingFx(state,true,true);gradeFx(state,!pop||reduce,pop)}
-// the !! button makes the last move played brilliant, or not, whatever the engine says; the badge pops at once
-$('markBril').onclick=()=>{const x=line[ply-1];if(!x)return;x.userBril=!isBrilliant();if(x.userBril)x.nag='!!';else if(x.nag==='!!')delete x.nag;
-  if(busy()){fxQueue=fxQueue.filter(q=>q.kind!=='grade');if(showBadge(gradeAt(ply-1)))fxQueue.unshift({kind:'grade',state})} // pops where the piece lands
-  else settleFx(true);drawMarks();ui()};
 
 /* ---------- arrows and circled squares, as on the chess sites ----------
    Drawn: right-drag on the board from one square to another (orange; Shift red, Alt blue, Shift+Alt green); a right-click circles
@@ -2431,6 +2499,73 @@ function updatePlaque(dt){
   p.t+=dt;
   if(p.phase==='sinking'){p.k=Math.max(0,(p.k??1)-dt/PLAQUE.sink);plaquePose(p.k);if(!p.k){p.phase='down';p.shown=null;p.root.visible=false;p.t=0}}
   else if(p.phase==='rising'){const u=clamp01(p.t/PLAQUE.rise);p.k=easeBack(u);plaquePose(p.k);if(u>=1){p.phase='up';p.k=1}}}
+/* ---------- the scoresheet: a card lying in the wood on the h-file side of the board, under the chess atlas emblem, listing the moves
+   played so far as the move list does (number, White, Black, each with its grade icon), the current move lit. It rises out of the
+   table with the first move and sinks when the board is back at the start; past SHEET.rows rows it keeps the latest in view ---------- */
+const SHEET={w:2.7,d:9.1,r:.25,x:6.35,z:.05,rows:11,px:[640,2156],rise:.55,sink:.25};
+const sheetCv=mkCv(...SHEET.px),sheetTex=canvasTex(sheetCv,true,8);
+const sheetFace=clip(new THREE.MeshPhysicalMaterial({color:0x8c8c8c,map:sheetTex,emissive:0xffffff,emissiveMap:sheetTex,emissiveIntensity:.5,roughness:.45,clearcoat:.6,clearcoatRoughness:.3}));
+const sheet={root:new THREE.Group(),key:'',k:0,on:true};
+{const t=tileMesh(sheetFace,PLQ.side,SHEET.w,SHEET.d,SHEET.r);t.receiveShadow=true;sheet.root.add(t)}
+table.add(sheet.root);sheet.root.position.set(SHEET.x,tableY,SHEET.z);sheet.root.scale.y=.001;sheet.root.visible=false;
+function drawSheet(){const c=sheetCv.getContext('2d'),[W,H2]=SHEET.px,F='"Libre Franklin",Arial,sans-serif';
+  const bg=c.createLinearGradient(0,0,0,H2);bg.addColorStop(0,'#1d140d');bg.addColorStop(1,'#110b07');c.fillStyle=bg;c.fillRect(0,0,W,H2);
+  c.strokeStyle='rgba(217,168,78,.75)';c.lineWidth=4;c.strokeRect(22,22,W-44,H2-44);
+  c.fillStyle='#d9a84e';c.font=`700 40px ${F}`;c.letterSpacing='10px';c.textAlign='center';c.textBaseline='middle';c.fillText('MOVES',W/2+5,92);c.letterSpacing='0px';
+  const off=lineStart.turn==='b'?1:0,cells=[...Array(off).fill(null),...line.slice(0,ply).map((x,i)=>({san:x.san,i}))],nRows=Math.ceil(cells.length/2);
+  const first=Math.max(0,nRows-SHEET.rows),top=150,rowH=(H2-top-50)/SHEET.rows,colX=[44,128,374],colEnd=[366,W-34];
+  for(let r=first;r<nRows;r++){const y=top+(r-first)*rowH,mid=y+rowH/2;
+    if(r%2===0){c.fillStyle='rgba(255,235,200,.05)';c.fillRect(36,y,W-72,rowH)}
+    c.textAlign='left';c.fillStyle='#8f8271';c.font=`600 54px ${F}`;c.fillText(`${lineStart.fm+r}.`,colX[0],mid);
+    for(let k=0;k<2;k++){const cell=cells[r*2+k];if(!cell)continue;const x=colX[k+1],cur=cell.i===ply-1;
+      const g=gradeShow==='off'?null:gradeAt(cell.i),R=27,iconW=g?2*R+10:0;
+      let px=70,w;do{c.font=`700 ${px}px ${F}`;w=c.measureText(cell.san).width}while(x+w+iconW>colEnd[k]&&(px-=4)>40); // long moves shrink to fit
+      if(cur){c.fillStyle='rgba(217,168,78,.3)';c.beginPath();c.roundRect(x-10,y+10,w+20+iconW,rowH-20,14);c.fill()}
+      c.fillStyle=cur?'#fff6e2':'#efe3cc';c.fillText(cell.san,x,mid+3);
+      if(g){const[sym,col]=GRADES[g],cx=x+w+10+R;c.fillStyle=col;c.beginPath();c.arc(cx,mid,R,0,7);c.fill();
+        c.fillStyle='#fff';c.textAlign='center';c.font=`800 ${sym.length>1&&sym!=='📖'?28:32}px ${F}`;c.fillText(sym,cx,mid+2);c.textAlign='left'}}}
+  sheetTex.needsUpdate=true}
+function updateSheet(dt){const want=sheet.on&&ply>0;
+  if(want){const key=`${ply}|${gradeShow}|${lineStart.fm}${lineStart.turn}|`+line.slice(0,ply).map((x,i)=>x.san+gradeAt(i)).join(' ');
+    if(key!==sheet.key){sheet.key=key;drawSheet()}}
+  const k=want?Math.min(1,sheet.k+dt/SHEET.rise):Math.max(0,sheet.k-dt/SHEET.sink);if(k===sheet.k&&k!==1)return;sheet.k=k;
+  sheet.root.visible=k>0;sheet.root.scale.y=Math.max(.001,want?easeBack(k):k)}
+document.fonts?.ready.then(()=>{sheet.key='';evalBar.key=''});
+/* ---------- the advantage bar: a thin strip along the a-file edge of the board, as long as the board, like the chess sites' eval bar. It
+   is White's share of the win chance after the move on the board (White fills from the near end, Black from the far end), easing to
+   each new value; the engine's number sits at the winning side's end. Rises with the first move once the engine has a value ---------- */
+const EVBAR={w:.5,d:8.6,r:.12,x:-(FW/2+.35+.25),px:[80,1376],ease:4}; // x: a little gap off the board's frame
+const evalCv=mkCv(...EVBAR.px),evalTex=canvasTex(evalCv,true,8);
+const evalFace=clip(new THREE.MeshPhysicalMaterial({color:0x8c8c8c,map:evalTex,emissive:0xffffff,emissiveMap:evalTex,emissiveIntensity:.5,roughness:.45,clearcoat:.6,clearcoatRoughness:.3}));
+const evalBar={root:new THREE.Group(),key:'',k:0,w:.5,want:null,src:null};
+{const t=tileMesh(evalFace,PLQ.side,EVBAR.w,EVBAR.d,EVBAR.r);t.receiveShadow=true;evalBar.root.add(t)}
+table.add(evalBar.root);evalBar.root.position.set(EVBAR.x,tableY,SHEET.z);evalBar.root.scale.y=.001;evalBar.root.visible=false;
+function drawEvalBar(w,txt,white){const c=evalCv.getContext('2d'),[W,H2]=EVBAR.px,F='"Libre Franklin",Arial,sans-serif';
+  // the canvas bottom is the end nearer the camera; White's share fills from there, or from the far end when filming from Black's side
+  const near=flipped?'#3a3633':'#f3ece0',far=flipped?'#f3ece0':'#3a3633',split=H2*(flipped?w:1-w);
+  c.fillStyle=far;c.fillRect(0,0,W,split);c.fillStyle=near;c.fillRect(0,split,W,H2-split);
+  c.fillStyle='rgba(217,168,78,.7)';c.fillRect(0,H2/2-2,W,4); // the even line
+  if(txt){const atNear=white!==flipped;c.textAlign='center';c.textBaseline='middle';c.font=`800 ${txt.length>4?20:24}px ${F}`;c.fillStyle=white?'#1d140d':'#f3ece0';c.fillText(txt,W/2,atNear?H2-24:24)}
+  evalTex.needsUpdate=true}
+function updateEvalBar(dt){const g=ply?line[ply-1]?.grade:line[0]?.grade,ev=ply?g?.ev:g?.ev0;
+  // this position's value; while it is still being graded, hold the bar where it was in this same line but drop the number
+  if(ev){evalBar.want=ev;evalBar.src=line}
+  else if(evalBar.want&&evalBar.src===line&&line.length)evalBar.want={w:evalBar.want.w,txt:''};else evalBar.want=null;
+  const want=advOn&&ply>0&&!!evalBar.want;
+  if(want){const t=evalBar.want.w;if(!evalBar.k)evalBar.w=t; /* rises showing its own value, not easing from an old one */
+    evalBar.w+=(t-evalBar.w)*Math.min(1,dt*EVBAR.ease);if(Math.abs(t-evalBar.w)<.001)evalBar.w=t;
+    const key=evalBar.w.toFixed(4)+evalBar.want.txt+flipped;if(key!==evalBar.key){evalBar.key=key;drawEvalBar(evalBar.w,evalBar.want.txt,t>=.5)}}
+  const k=want?Math.min(1,evalBar.k+dt/SHEET.rise):Math.max(0,evalBar.k-dt/SHEET.sink);if(k===evalBar.k&&k!==1)return;evalBar.k=k;
+  evalBar.root.visible=k>0;evalBar.root.scale.y=Math.max(.001,want?easeBack(k):k)}
+$('evalOn').value=advOn?'1':'0';
+$('evalOn').onchange=e=>{advOn=e.target.value==='1';lsSet('chess3d-evalbar',e.target.value);ui()}; // ui: grading starts if the bar needs it
+// Flip films from Black's side: the cards and the nameplate turn round with it, so they read the right way up and stay on the same sides
+function flipTable(){const f=flipped?-1:1,r=flipped?Math.PI:0;
+  sheet.root.position.x=SHEET.x*f;sheet.root.rotation.y=r;evalBar.root.position.x=EVBAR.x*f;evalBar.root.rotation.y=r;
+  plaque.root.position.z=PLAQUE.hingeZ*f;plaque.root.rotation.y=r}
+sheet.on=lsGet('chess3d-sheet')!=='0';
+$('sheetOn').value=sheet.on?'1':'0';
+$('sheetOn').onchange=e=>{sheet.on=e.target.value==='1';lsSet('chess3d-sheet',e.target.value)};
 plaqueOn=lsGet('chess3d-plaque')!=='0';
 $('plaqueOn').value=plaqueOn?'1':'0';
 $('plaqueOn').onchange=e=>{plaqueOn=e.target.value==='1';lsSet('chess3d-plaque',e.target.value);plaque.line=null};
@@ -2556,7 +2691,7 @@ renderer.setAnimationLoop(()=>{
     if(a.t>=1){g.userData.anim=null;if(!reduce)cue(landing?.glide===g&&landing.capMesh?'knock':'clack')}} // (with reduced motion doMove plays it) // it is set down
   if(landing?.glide&&!landing.glide.userData.anim)land(); // a piece moving on its own lands as its glide ends
   updateCam(dt);
-  updateFish(dt,timer.getElapsed());updateHood(dt,timer.getElapsed());updateFx(dt);updateEyes(dt);updateArrows(dt);updateEmblem(dt,timer.getElapsed());updatePlaque(dt);
+  updateFish(dt,timer.getElapsed());updateHood(dt,timer.getElapsed());updateFx(dt);updateEyes(dt);updateArrows(dt);updateEmblem(dt,timer.getElapsed());updatePlaque(dt);updateSheet(dt);updateEvalBar(dt);updateSubtitle(dt);
   if(flat){}else if(composer&&hd)composer.render();else{renderer.render(scene,camera);renderer.autoClear=false;renderer.render(overlay,camera);renderer.autoClear=true}
   if(vid)videoFrame();
 });
