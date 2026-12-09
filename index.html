@@ -261,7 +261,7 @@ details.more>.crowns{margin:6px 0 10px}
     <p class="hint">Click a piece, then a highlighted square. Drag: turn the view (right-drag off the board too). Scroll or pinch: zoom. Right-drag on the board: arrow (Shift red, Alt blue, both green). Right-click: circle. Arrows stay with their move.</p>
     <p class="hint">Keys: ←/→ step, Space play, Esc stops a take.</p>
   </details>
-  <p class="hint credit">Hooded figure: <a href="https://sketchfab.com/3d-models/pbr-shadowkin-mage-rigged-7aab96637055455297d158584b1602cd" target="_blank" rel="noopener">PBR Shadowkin Mage (Rigged)</a> by Ferocious Industries, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Changed: seated and posed, textures compressed, painted black. Pieces: <a href="https://polyhaven.com/a/chess_set" target="_blank" rel="noopener">Chess Set</a> by Riley Queen, Poly Haven (CC0). Openings: <a href="https://github.com/lichess-org/chess-openings" target="_blank" rel="noopener">Lichess chess-openings</a> (CC0). Grades: <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener">Stockfish.js 19</a> (GPL-3.0).</p>
+  <p class="hint credit">Hooded figure: <a href="https://sketchfab.com/3d-models/pbr-shadowkin-mage-rigged-7aab96637055455297d158584b1602cd" target="_blank" rel="noopener">PBR Shadowkin Mage (Rigged)</a> by Ferocious Industries, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Changed: seated and posed, textures compressed, painted black. Pieces: <a href="https://polyhaven.com/a/chess_set" target="_blank" rel="noopener">Chess Set</a> by Riley Queen, Poly Haven (CC0). Openings: <a href="https://github.com/lichess-org/chess-openings" target="_blank" rel="noopener">Lichess chess-openings</a> (CC0). Grades: <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener">Stockfish.js 19</a> (GPL-3.0). Piece sounds: <a href="https://kenney.nl/assets/impact-sounds" target="_blank" rel="noopener">Kenney Impact Sounds</a> (CC0).</p>
 </aside>
   <aside id="presetPanel" hidden aria-label="Preset videos">
     <h2>Preset videos</h2>
@@ -1172,7 +1172,7 @@ function fishSmack(x){fishJump={t:0,x:Math.max(-3,Math.min(3,x)),hit:false}}
 const SND={vol:.8,on:true};let actx=null,sndOut=null,sndRec=null;
 function snd(){ // the audio graph, made on first use; the browser only lets it play after a click or a key, and every take starts with one
   if(!sndOut){try{actx=new AudioContext();sndOut=actx.createGain();sndOut.gain.value=SND.on?SND.vol:0;sndOut.connect(actx.destination);
-    sndRec=actx.createMediaStreamDestination();sndOut.connect(sndRec)}catch{return null}}
+    sndRec=actx.createMediaStreamDestination();sndOut.connect(sndRec);loadWood(actx)}catch{return null}}
   if(actx.state==='suspended')actx.resume().catch(()=>{});return actx}
 for(const ev of['pointerdown','keydown'])addEventListener(ev,()=>snd(),{once:true,capture:true}); // Safari only lets sound start inside a click or a key
 function noiseHit(c,t,dur,type,freq,q,gain){ // a burst of noise that dies away, through one filter
@@ -1187,23 +1187,34 @@ function tone(c,t,{f0,f1=f0,dur,gain,type='sine',attack=.004}){ // one note, opt
 // Each hit is a little different, as real ones are. pitch scales the resonances (lower = heavier piece), weight the thump
 const WOOD_MODES=[[410,.09,.5],[930,.05,.34],[1720,.032,.2],[2950,.02,.11]]; // [Hz, seconds to die away, level]
 const jit=(v,a)=>v*(1+(Math.random()*2-1)*a);
+/* recorded wood knocks (Kenney Impact Sounds, CC0): five takes each of a light and a heavy piece on wood, loaded with the sound
+   and trimmed to start right at the hit; a random take, a hair faster or slower, every time. Until they load, woodHit stands in */
+const WOOD={takes:5,buf:{light:[],heavy:[]},gain:{light:.7,heavy:.8},trim:.02};
+function loadWood(c){for(const k in WOOD.buf)for(let i=0;i<WOOD.takes;i++)
+  fetch(`sounds/wood-${k}-${i}.mp3`).then(r=>r.ok?r.arrayBuffer():Promise.reject(r.status)).then(a=>c.decodeAudioData(a)).then(b=>{WOOD.buf[k][i]=trimStart(c,b)}).catch(()=>{})}
+function trimStart(c,b){const d=b.getChannelData(0);let i=0;while(i<d.length&&Math.abs(d[i])<WOOD.trim)i++;i=Math.max(0,i-Math.round(b.sampleRate*.002));if(!i)return b;
+  const out=c.createBuffer(1,d.length-i,b.sampleRate);out.copyToChannel(d.subarray(i),0);return out}
+function woodTake(c,t,k,{rate=1,gain=1}={}){const list=WOOD.buf[k].filter(Boolean);if(!list.length)return false;
+  const src=c.createBufferSource(),g=c.createGain();src.buffer=list[Math.random()*list.length|0];src.playbackRate.value=jit(rate,.03);g.gain.value=WOOD.gain[k]*gain;
+  src.connect(g).connect(sndOut);src.start(t);return true}
 function woodHit(c,t,{pitch=1,weight=1,gain=1}={}){
   noiseHit(c,t,.006,'highpass',3200,.7,.55*gain);                                   // the tick of the contact
   for(const[f,d,l]of WOOD_MODES){const o=c.createOscillator(),g=c.createGain(),fq=jit(f*pitch,.05);o.frequency.value=fq;
     g.gain.setValueAtTime(l*gain*.6,t);g.gain.exponentialRampToValueAtTime(.0004,t+jit(d,.15));o.connect(g).connect(sndOut);o.start(t);o.stop(t+d*1.3+.02)}
   noiseHit(c,t,.03,'lowpass',320,.7,.7*weight*gain)}                                  // the felt base
-// the crunch of a capture, like a bite into an apple: one crack, then a quick spray of crisp grains that thin out, over a moist low chomp
+// the crunch of a capture, like a bite into an apple: one bright crack, then a quick spray of crisp, high grains that thin out.
+// All of it sits above 1.5 kHz: nothing low and wet
 function crunch(c,t){
-  noiseHit(c,t,.008,'bandpass',3600,.9,1.1);
-  const grains=11+Math.floor(Math.random()*5);
-  for(let i=0;i<grains;i++){const u=i/grains,at=t+.006+.15*u*u+Math.random()*.012; // denser at the start
-    noiseHit(c,at,.003+Math.random()*.006,'bandpass',2000+Math.random()*4200,1.2+Math.random()*1.5,(1-u*.75)*(.45+Math.random()*.5))}
-  noiseHit(c,t+.004,.07,'lowpass',650,.8,.55)}
+  noiseHit(c,t,.007,'bandpass',4200,1.1,1);
+  const grains=12+Math.floor(Math.random()*5);
+  for(let i=0;i<grains;i++){const u=i/grains,at=t+.005+.13*u*u+Math.random()*.01; // denser at the start
+    noiseHit(c,at,.002+Math.random()*.004,'bandpass',2800+Math.random()*4500,1.5+Math.random()*2,(1-u*.7)*(.4+Math.random()*.45))}
+  noiseHit(c,t+.003,.035,'highpass',1500,.7,.3)}                                        // the fibrous tear under the grains
 const CUES={
-  clack:(c,t)=>woodHit(c,t,{pitch:jit(1,.04)}),                                                                    // a piece set down
-  knock:(c,t)=>{woodHit(c,t,{pitch:.85,weight:1.4,gain:.9});crunch(c,t+.01)},                                       // a capture
+  clack:(c,t)=>woodTake(c,t,'light')||woodHit(c,t,{pitch:jit(1,.04)}),                                                                    // a piece set down
+  knock:(c,t)=>{woodTake(c,t,'light',{rate:1.04})||woodHit(c,t,{pitch:1.05});crunch(c,t+.008)},                                       // a capture
   check:(c,t)=>{tone(c,t,{f0:1320,dur:.5,gain:.16,type:'triangle'});tone(c,t+.09,{f0:1760,dur:.45,gain:.11,type:'triangle'})},
-  mate:(c,t)=>{woodHit(c,t,{pitch:.8,gain:.7});woodHit(c,t+.11,{pitch:.7,weight:1.6,gain:.9});noiseHit(c,t+.2,.09,'bandpass',900,1,.35); // the king tips, hits, rolls
+  mate:(c,t)=>{woodTake(c,t,'light',{gain:.8})||woodHit(c,t,{pitch:.8,gain:.7});woodTake(c,t+.11,'heavy')||woodHit(c,t+.11,{pitch:.7,weight:1.6,gain:.9});noiseHit(c,t+.2,.09,'bandpass',900,1,.35); // the king tips, hits, rolls
     const b=t+.24;tone(c,b,{f0:72,f1:34,dur:1.6,gain:.95,attack:.008});noiseHit(c,b,.7,'lowpass',380,.7,.9);           // a deep boom
     for(const[k,e]of[[0,1],[.2,.35],[.4,.14]])for(const[m,l,d]of[[1,.16,2.6],[2.76,.07,1.6],[5.4,.035,.9]])           // a dark bell, and its echo off the room
       tone(c,b+.02+k,{f0:98*m,dur:d,gain:l*e,attack:.003})},
