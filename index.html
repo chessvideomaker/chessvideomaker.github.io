@@ -429,7 +429,7 @@ scene.background=new THREE.Color(0x000000);
 scene.fog=new THREE.Fog(0x000000,32,80);
 scene.environment=new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(),.04).texture;
 scene.environmentIntensity=.5;
-const camera=new THREE.PerspectiveCamera(40,1,.1,200);
+const camera=new THREE.PerspectiveCamera(40,1,.1,600); // far: the dimension's colossal pieces and sky reach ~220 from a pulled-back camera (the room's fog ends at 80)
 
 let flipped=false; // the camera is in its own section, before the loop
 
@@ -1241,7 +1241,7 @@ function updateFish(dt,t){
   const fp=(t%7)/7,flop=!swim&&fp>.86?Math.sin((fp-.86)/.14*Math.PI*3):0;
   fish.position.copy(R);fish.position.y+=Math.max(0,flop)*.35;wag+=flop*.5;
   if(fishJump){const J=fishJump;J.t+=reduce?FISH.END:dt;const T=J.t;
-    fS.set(J.x,tableY+.4,TD/2-.4);fish.position.copy(R);
+    fS.set(J.x,tableY+.4,swim?FW/2+.35:TD/2-.4);fish.position.copy(R); // the table's near edge; in the dimension (no table) the board's
     if(T<.15){const c=T/.15;squash=Math.sin(Math.PI*c)*.12}
     else if(T<FISH.IMPACT){const u=(T-.15)/(FISH.IMPACT-.15),e=u*u;fish.position.lerpVectors(R,fS,e);fish.position.y+=Math.sin(Math.PI*Math.min(1,u*1.15))*4;f=fsm(u*1.1);wag=Math.sin(t*30)*.35}
     else if(T<.85){const k=(T-FISH.IMPACT)/(.85-FISH.IMPACT);fish.position.copy(fS);f=1;squash=Math.max(0,.25-k*.6);wag=Math.sin(T*40)*.6*(1-k)}
@@ -2593,7 +2593,7 @@ onOffButton('soundBtn','chess3d-sound',v=>{SND.on=v;if(sndOut)sndOut.gain.value=
    every distance (they move against the sky as the camera moves). There the board floats on its own: no table, no floor. Built the
    first time it is chosen. */
 const WORLD={room:{fog:[0x000000,32,80],hemiGround:0x2a1c12,rim:[0xbfd4ff,.9]},
-  dim:{fog:[0x0d0622,60,260],hemiGround:0x3a1866,rim:[0xc49bff,1.5],floaters:96}};
+  dim:{fog:[0x0d0622,60,260],hemiGround:0x3a1866,rim:[0xc49bff,1.5],floaters:96,nearest:55}};
 let world='room',dim=null;
 const SKY_FRAG=`
 uniform float uT;varying vec3 vW;
@@ -2669,7 +2669,7 @@ function buildDimension(){
     for(const dir of[1,-1]){const flock=new THREE.Group(),per=Math.ceil(C.floaters/2/kinds.length);
       for(const[T,c]of kinds){const geos=[VIDEO.parts[T].body];if(T==='K'&&VIDEO.parts.K.cross)geos.push(VIDEO.parts.K.cross);
         const ims=geos.map(g=>{const im=new THREE.InstancedMesh(g,mat[c],per);im.frustumCulled=false;flock.add(im);return im});
-        for(let i=0;i<per;i++){const huge=Math.random()<.08,r=huge?115+Math.random()*25:42+Math.random()*90,th=Math.random()*Math.PI*2,ph=Math.acos(1.6*Math.random()-1);
+        for(let i=0;i<per;i++){const huge=Math.random()<.08,r=huge?115+Math.random()*25:C.nearest+Math.random()*80, /* nearest: past the camera's farthest orbit (CAM.orbit.maxD), so none sweeps through it */th=Math.random()*Math.PI*2,ph=Math.acos(1.6*Math.random()-1);
           v.set(r*Math.sin(ph)*Math.cos(th),r*Math.cos(ph)*.8+y0,r*Math.sin(ph)*Math.sin(th));
           M.compose(v,q.setFromEuler(e.set(Math.random()*6,Math.random()*6,Math.random()*6)),sc.setScalar(huge?16+Math.random()*12:1.5+Math.pow(Math.random(),2)*4*r/60));
           for(const im of ims)im.setMatrixAt(i,M)}}
@@ -2679,6 +2679,7 @@ function buildDimension(){
 function setWorld(k){world=k in WORLD?k:'room';const C=WORLD[world],isDim=world==='dim';
   if(isDim&&!dim)dim=buildDimension();if(dim)dim.visible=isDim;
   const fl=scene.getObjectByName('roomFloor');if(fl)fl.visible=!isDim;for(const o of tableParts)o.visible=!isDim;
+  tableCut[0].constant=isDim?1e4:-tableY; // no tabletop to grow up through: nothing is cut away under it
   scene.fog.color.setHex(C.fog[0]);scene.fog.near=C.fog[1];scene.fog.far=C.fog[2];
   hemi.groundColor.setHex(C.hemiGround);rim.color.setHex(C.rim[0]);rim.intensity=C.rim[1];
   $('worldRoom').setAttribute('aria-pressed',String(!isDim));$('worldDim').setAttribute('aria-pressed',String(isDim));lsSet('chess3d-world',world)}
