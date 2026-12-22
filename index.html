@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ChessVideoMaker</title>
 <meta name="claude:search" content="A 3D chess recording studio for making short vertical videos of chess lines, traps and famous games. Load or search a named opening, step through the moves on a wooden table with googly-eyed pieces, and every move is graded by a chess engine with brilliant, best, mistake and blunder badges. An automatic camera director pushes in on captures, checks and mates, a nameplate names the opening, and each take is saved straight to a video file.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23111'/%3E%3Cg fill='%23c08a2e'%3E%3Ccircle cx='16' cy='9' r='4.5'/%3E%3Cpath d='M10.5 14h11v2.5h-2.7c.2 3.6 1.3 5.6 3.7 7.5h-13c2.4-1.9 3.5-3.9 3.7-7.5h-2.7z'/%3E%3Crect x='7.5' y='24.5' width='17' height='3' rx='1'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -13,7 +14,7 @@
    PICTURE: the live 3D board itself, filling the first screen.
    COLOUR and TYPE: black page chrome, walnut table, ivory support, one brass accent; Libre Franklin.
    LAYOUT: slim title bar, board large, move list beside it on wide screens, below on narrow. */
-:root{color-scheme:light dark;--bg:light-dark(#ece4d8,#000);--panel:light-dark(#fbf7f1,#111);--ink:light-dark(#1d1510,#ececec);--mute:light-dark(#6d5f52,#9e9e9e);--line:light-dark(#d8ccbc,#2c2c2c);--brass:#c08a2e;--danger:#c0392b}
+:root{color-scheme:light dark;--bg:light-dark(#e9e9e9,#000);--panel:light-dark(#fafafa,#111);--ink:light-dark(#141414,#ececec);--mute:light-dark(#595959,#9e9e9e);--line:light-dark(#cfcfcf,#2c2c2c);--brass:#c08a2e;--ring:light-dark(#8a5f12,#c08a2e);--danger:light-dark(#b3261e,#ff7a6e)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
@@ -21,7 +22,7 @@ header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding:14px
 h1{font-size:clamp(22px,3vw,32px);line-height:1.05;margin:0;font-weight:800;letter-spacing:-.01em}
 #status{font-weight:600;padding:6px 14px;border-radius:999px;background:var(--panel);border:1px solid var(--line);white-space:nowrap}
 #status.check{border-color:var(--danger);color:var(--danger)}
-#status.over{background:var(--brass);color:#1d1510;border-color:var(--brass)}
+#status.over{background:var(--brass);color:#111;border-color:var(--brass)}
 .btns{display:flex;flex-wrap:wrap;gap:8px;margin-inline-start:auto}
 /* the two channels' own sites, as buttons in their emblems' colours (the header is hidden while recording, so never in a video) */
 .sites{display:flex;gap:8px}
@@ -29,30 +30,33 @@ h1{font-size:clamp(22px,3vw,32px);line-height:1.05;margin:0;font-weight:800;lett
   font:700 14px "Libre Franklin",sans-serif;text-decoration:none;white-space:nowrap}
 .sites a svg{width:20px;height:20px;flex:none}
 .sites a:hover{border-color:currentColor}.sites a:focus-visible{outline:3px solid currentColor;outline-offset:2px}
-#siteTimeskip{color:#2bd65a}#siteAtlas{color:#f2c24a}
+#siteTimeskip{color:light-dark(#0b7a2e,#2bd65a)}#siteAtlas{color:light-dark(#7d5a00,#f2c24a)}
 button{font:600 15px "Libre Franklin",sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
 button:hover{border-color:var(--brass)}
-button:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+:is(button,input,select,textarea,a,video):focus-visible{outline:3px solid var(--ring);outline-offset:2px}
+::placeholder{color:var(--mute);opacity:1}
 button:disabled{opacity:.45;cursor:default}
 main{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;padding:0 max(3vw,16px) 20px}
 .fig{position:relative;height:min(80vh,820px);min-height:380px;border-radius:16px;overflow:hidden;background:#000;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .fig>canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
-#loading{position:absolute;inset:0;display:grid;place-items:center;color:#a8998a;font-weight:600}
-aside{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;max-height:min(86vh,900px);overflow-y:auto}
-aside h2{font-size:17px;margin:0 0 8px}
-.crowns{display:grid;gap:8px;margin-bottom:14px}
+#loading{position:absolute;inset:0;display:grid;place-items:center;color:#a0a0a0;font-weight:600}
+aside{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px;max-height:min(86vh,900px);overflow-y:auto}
+aside>*{flex-shrink:0} /* the panel scrolls; its parts keep their height, 12px apart, 24px before a heading */
+aside h2{font-size:17px;line-height:1.3;margin:12px 0 -4px}
+aside>h2:first-child,#captured:empty+h2{margin-top:0}
+.crowns{display:grid;gap:8px}
 .crowns label{display:grid;grid-template-columns:5.2em minmax(0,1fr);align-items:center;gap:8px;font-size:14px;font-weight:600}
 .crowns select{font:500 15px "Libre Franklin",sans-serif;min-height:44px;padding:0 8px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
-.crowns select:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+.crowns select:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
 .crowns p{margin:0;font-size:13px;color:var(--mute)}
-#moves{list-style:none;margin:0 0 14px;padding:0;overflow-y:auto;flex:none;max-height:190px;font-variant-numeric:tabular-nums}
+#moves{list-style:none;margin:0;padding:0;overflow-y:auto;flex:none;max-height:190px;font-variant-numeric:tabular-nums}
 #moves span[data-p]{cursor:pointer;border-radius:4px;padding:0 4px;justify-self:start}
 #moves span[data-p]:hover{outline:1px solid var(--brass)}
 #moves .ahead{color:var(--mute)}
-#moves .cur{background:var(--brass);color:#1a120b}
+#moves .cur{background:var(--brass);color:#111}
 .c2.bril::before{content:"!!";position:absolute;z-index:3;right:-8%;top:-8%;width:46%;height:46%;border-radius:50%;background:#1db9a4;color:#fff;font:800 2.6cqmin/1 "Libre Franklin",sans-serif;display:grid;place-items:center;box-shadow:0 1px 4px rgba(0,0,0,.4)}
 .c2.last.brilsq{box-shadow:inset 0 0 0 100cqmin rgba(29,185,164,.45)}
-.linebox{display:grid;gap:8px;margin-bottom:12px}
+.linebox{display:grid;gap:8px}
 .linebox select,.linebox textarea{font:500 14px "Libre Franklin",sans-serif;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px;width:100%;box-sizing:border-box}
 .linebox select{min-height:44px}
 .pick{position:relative}
@@ -61,17 +65,17 @@ aside h2{font-size:17px;margin:0 0 8px}
 .pick ul[hidden]{display:none}
 .pick li{display:grid;grid-template-columns:2.6em 1fr;gap:6px;align-items:baseline;padding:6px 8px;border-radius:6px;font-size:13px;line-height:1.3;cursor:pointer}
 .pick li b{font:600 11px ui-monospace,Consolas,monospace;color:var(--mute)}
-.pick li small{grid-column:2;font:11px/1.3 ui-monospace,Consolas,monospace;color:var(--mute)}.pick li[aria-selected="true"] small{color:#3a2a14}
-.pick li[aria-selected="true"]{background:var(--brass);color:#1a120b}.pick li[aria-selected="true"] b{color:#1a120b}
+.pick li small{grid-column:2;font:11px/1.3 ui-monospace,Consolas,monospace;color:var(--mute)}.pick li[aria-selected="true"] small{color:#1c1c1c}
+.pick li[aria-selected="true"]{background:var(--brass);color:#111}.pick li[aria-selected="true"] b{color:#111}
 .pick li.note{display:block;color:var(--mute);cursor:default;font-size:12px}
 .pick li.head{display:block;padding:8px 8px 2px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);cursor:default}
 .linebox textarea{resize:vertical;font-family:ui-monospace,Consolas,monospace;font-size:13px}
 .linebox .row{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.msg{margin:0;font-size:13px;color:var(--mute);min-height:1em}.msg.err{color:#e08a6a}
-.nav{display:grid;grid-template-columns:1fr 1fr 1.6fr 1fr 1fr;gap:4px;margin-bottom:8px}
+.msg{margin:0;font-size:13px;color:var(--mute);min-height:1em}.msg:empty{display:none}.msg.err{color:var(--danger)}
+.nav{display:grid;grid-template-columns:1fr 1fr 1.6fr 1fr 1fr;gap:4px}
 .nav button{padding:0;min-height:42px}
 .crowns input{font:500 15px "Libre Franklin",sans-serif;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
-#recBtn{background:var(--brass);color:#1d1510;border-color:var(--brass)}
+#recBtn{background:var(--brass);color:#111;border-color:var(--brass)}
 .fig[data-frame="9:16"],.fig[data-frame="1:1"]{aspect-ratio:var(--ar);width:auto;max-width:100%;justify-self:center}
 .fig[data-frame="9:16"]{--ar:9/16}.fig[data-frame="1:1"]{--ar:1;height:auto;min-height:0;width:min(100%,min(80vh,820px))}
 body.rec .fig[data-frame="1:1"]{height:auto;width:min(100vw,100vh)}
@@ -107,19 +111,17 @@ body.rec .fig[data-frame="16:9"]{width:min(100vw,calc(100vh*16/9));height:auto}
 .p2.b{color:#1b1b1b;text-shadow:0 0 1px #fff8,0 2px 4px rgba(0,0,0,.35)}
 @media (prefers-reduced-motion:reduce){.p2{transition:none}}
 #moves li{display:grid;grid-template-columns:2.2em 1fr 1fr;padding:3px 4px;border-radius:6px}
-#moves li:nth-child(odd){background:light-dark(#f3ece2,#2a2019)}
+#moves li:nth-child(odd){background:light-dark(#ececec,#1c1c1c)}
 #moves span:first-child{color:var(--mute)}
 #moves .empty{display:block;color:var(--mute)}
 #moves .mks{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px;padding:3px 0 1px 2.2em} /* the arrows and circles drawn between moves, one chip each in its brush colour */
-#moves .mkc{font:inherit;font-size:.8em;line-height:1.5;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);border:1px solid color-mix(in srgb,var(--c) 55%,transparent);border-radius:5px;padding:0 6px;cursor:pointer}
+#moves .mkc{font:inherit;font-size:.8em;line-height:1.5;color:light-dark(color-mix(in srgb,var(--c) 45%,#000),var(--c));background:color-mix(in srgb,var(--c) 14%,transparent);border:1px solid color-mix(in srgb,var(--c) 55%,transparent);border-radius:5px;padding:0 6px;cursor:pointer}
 #moves .mkc b{font-weight:700;margin:0 2px}
 #moves .mkc:hover{border-color:var(--c)}
 #moves .mkc.on{background:var(--c);color:#111}
-.hint{font-size:13px;color:var(--mute);margin:10px 0 0}
+.hint{font-size:13px;color:var(--mute);margin:0}details .hint{margin:0 0 10px}
 aside[hidden]{display:none}
-#presetPanel>*{flex-shrink:0} /* the panel scrolls; its parts keep their height */
-#presetSave{margin:12px 0 6px}
-.presets{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:6px}
+.presets{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .presets li{display:flex;gap:6px;min-width:0}
 .presets .sec{font-size:12px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.06em;margin:8px 0 0}
 .presets .pick{flex:1;min-width:0;display:grid;gap:2px;justify-items:start;text-align:left;padding:8px 10px;height:auto}
@@ -127,16 +129,25 @@ aside[hidden]{display:none}
 .presets .pick small{font-size:12px;font-weight:500;color:var(--mute);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .presets .del{flex:none;width:36px;padding:0}
 .hint a{color:inherit}
-#captured{display:flex;flex-direction:column;gap:2px;font-size:22px;line-height:1.2;margin-bottom:10px;min-height:56px}
+#captured{display:flex;flex-direction:column;gap:2px;font-size:22px;line-height:1.2}
+#captured:empty{display:none}
 #promo{position:absolute;inset:0;display:none;place-items:center;background:rgb(0 0 0/.45);z-index:3}
 #promo.on{display:grid}
 #promo div{background:var(--panel);padding:18px;border-radius:14px;text-align:center}
 #promo p{margin:0 0 12px;font-weight:600}
 #promo button{font-size:30px;width:64px;height:64px;margin:3px;padding:0}
 @media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}aside{max-height:300px}}
-@media(max-width:600px){.fig{height:70vh}.btns{margin-inline-start:0}}
+@media(max-width:600px){.fig{height:70vh}.btns{margin-inline-start:0}
+  /* two rows: the name and whose move it is, then the sites as icons (their names stay for screen readers) and the buttons */
+  header{gap:10px 8px;padding-block:12px}
+  h1{font-size:19px;flex:none}
+  #status{flex:0 1 auto;max-width:calc(100% - 180px);margin-inline-start:auto;font-size:13px;line-height:1.25;padding:6px 10px;white-space:normal;text-align:center;border-radius:14px}
+  .sites a{width:44px;padding:0;gap:0;justify-content:center;font-size:0}
+  .btns{flex:1 1 180px;flex-wrap:nowrap}.btns button{flex:1 1 auto;padding:0 6px;font-size:14px;white-space:nowrap}
+}
+@media(max-width:350px){.btns button{font-size:12px;padding:0 4px}}
 /* fixed-label toggles show their state by fill */
-#hd[aria-pressed=true],.shows button[aria-pressed=true]{background:var(--brass);color:#1d1510;border-color:var(--brass)}
+#hd[aria-pressed=true],.shows button[aria-pressed=true]{background:var(--brass);color:#111;border-color:var(--brass)}
 /* one calm button size in the panel */
 aside button{min-height:40px;padding:0 10px;font-size:14px}
 #recBtn,#recArm{min-height:48px;font-size:15px}
@@ -144,7 +155,7 @@ aside button{min-height:40px;padding:0 10px;font-size:14px}
 @keyframes armed{50%{box-shadow:0 0 0 4px rgb(179 38 30/.35)}}
 @media(prefers-reduced-motion:reduce){#recArm[aria-pressed="true"]{animation:none}}
 .wide{grid-column:1/-1}
-.row2{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:14px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .row2 button{white-space:nowrap;padding:0 6px;font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis} /* the panel is sized so every label fits with room to spare; if a system draws text wider, it ends in … inside its tile, never spills */
 .row2.shows{grid-template-columns:repeat(3,1fr)}
 .row2.shows button{font-size:12px;padding:0 3px}
@@ -153,26 +164,24 @@ aside button{min-height:40px;padding:0 10px;font-size:14px}
 .sw{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 10px 0 12px;font-size:13px}
 .sw i{position:relative;flex:none;width:38px;height:22px;border-radius:999px;background:var(--line);transition:background .18s}
 .sw i::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--mute);transition:transform .18s,background .18s}
-.sw[aria-checked=true] i{background:var(--brass)}.sw[aria-checked=true] i::after{transform:translateX(16px);background:#1d1510}
+.sw[aria-checked=true] i{background:var(--brass)}.sw[aria-checked=true] i::after{transform:translateX(16px);background:#111}
 @media(prefers-reduced-motion:reduce){.sw i,.sw i::after{transition:none}}
-#moves{margin-bottom:8px}
 .credit{font-size:11px}
 /* collapsed groups */
 details.more{border-top:1px solid var(--line);padding:2px 0}
-details.more:last-of-type{border-bottom:1px solid var(--line);margin-bottom:4px}
+details.more:last-of-type{border-bottom:1px solid var(--line)}
+details.more+details.more{margin-top:-12px} /* one ruled list */
 details.more>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;min-height:42px;font-weight:700;font-size:15px;border-radius:8px}
 details.more>summary::-webkit-details-marker{display:none}
 details.more>summary::before{content:"";border-left:6px solid var(--mute);border-top:5px solid transparent;border-bottom:5px solid transparent;transition:transform .15s}
 details.more[open]>summary::before{transform:rotate(90deg)}
-details.more>summary:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+details.more>summary:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
 details.more>.crowns{margin:6px 0 10px}
 @media (prefers-reduced-motion:reduce){details.more>summary::before{transition:none}}
-/* scrollbars: black track, grey thumb */
-*{scrollbar-color:#5a5a5a #000}
+/* scrollbars: black track (light grey in the light theme), grey thumb */
+*{scrollbar-color:light-dark(#8a8a8a,#5a5a5a) light-dark(#e9e9e9,#000)}
 /* move grades */
 #moves i.g{display:inline-grid;place-items:center;min-width:17px;height:17px;padding:0 3px;margin-left:4px;border-radius:9px;background:var(--g);color:#fff;font:800 10px/1 "Libre Franklin",sans-serif;vertical-align:1px;box-shadow:0 0 0 1px rgb(0 0 0/.25)}
-#gradeMsg{margin:0 0 8px;min-height:0}
-#gradeMsg:empty{display:none}
 #worldInterro{white-space:normal;line-height:1.1;hyphens:manual} /* the one long world name breaks at its hyphen instead of being cut off */
 /* the video editor: a take is checked here before it is saved; the page behind is dimmed and blurred */
 #vidEd{width:min(1120px,96vw);max-width:none;max-height:94vh;padding:0;border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink);overflow:hidden}
@@ -184,6 +193,7 @@ details.more>.crowns{margin:6px 0 10px}
 .veBox video,.veBox canvas{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:contain} /* both letterbox alike, so the captions sit on the picture */
 .veBox canvas{pointer-events:none}
 .veSide{display:flex;flex-direction:column;gap:12px;overflow-y:auto;max-height:calc(94vh - 42px);padding-right:4px}
+.veSide>*{flex-shrink:0} /* the column scrolls; its parts keep their height */
 .veSide h2{font-size:20px;line-height:1.2;margin:0}
 .veSide h3{font-size:15px;margin:0}
 #veFields{border:0;margin:0;padding:0;display:grid;gap:16px;min-width:0}
@@ -196,7 +206,7 @@ details.more>.crowns{margin:6px 0 10px}
 .veCaps button{padding:0 6px;font:600 13px ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums}
 #vidEd input[type=text]{font:500 15px "Libre Franklin",sans-serif;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
 #vidEd input[type=range]{accent-color:var(--brass)}
-#vidEd input:focus-visible,#vidEd select:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+#vidEd input:focus-visible,#vidEd select:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
 .veThumb{display:flex;flex-wrap:wrap;gap:12px;align-items:start}.veThumb>:not(canvas){flex:1 1 150px;min-width:0} /* a wide thumbnail goes above its controls */
 #veThumbCv{height:auto;max-height:210px;width:auto;max-width:100%;border-radius:8px;border:1px solid var(--line);background:#000}
 .veThumb .crowns{margin:0}
@@ -204,7 +214,7 @@ details.more>.crowns{margin:6px 0 10px}
 .veCheck input{width:20px;height:20px;accent-color:var(--brass)}
 .veGo{display:grid;grid-template-columns:1fr 1.6fr;gap:8px}
 #veAsk{grid-template-columns:1fr 1fr}#veAsk p{grid-column:1/-1;margin:0;font-weight:600}
-#vidEd .primary{background:var(--brass);color:#1d1510;border-color:var(--brass)}
+#vidEd .primary{background:var(--brass);color:#111;border-color:var(--brass)}
 #vidEd .danger{background:#b3261e;border-color:#b3261e;color:#fff}
 .veBusy{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center}
 #veProg{width:100%;height:10px;accent-color:var(--brass)}
@@ -380,7 +390,6 @@ details.more>.crowns{margin:6px 0 10px}
 </dialog>
 <script type="module">
 import * as THREE from 'three';
-import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
@@ -528,25 +537,81 @@ const H=Math.PI/2;
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;
-renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.95;
+// tone mapping: a studio curve of our own in three's CustomToneMapping slot, used alike by the composer's OutputPass and, with High
+// quality off, by every material. Below `knee` a colour comes out as it is lit (woods stay true, a photo world's photo looks as
+// photographed; `toe` deepens only the last few percent above black), above it a long shoulder rolls off, so a white piece keeps its shading and never clips; the ratio of the channels, so the
+// hue, is kept, and only light far past white fades toward white. ACES flattened the whites and shifted the woods, AgX greyed them,
+// Neutral crushes everything darker than .08, the black pieces included
+const TONE={knee:.55,toe:[.008,.016],desat:.12,exposure:1};
+THREE.ShaderChunk.tonemapping_pars_fragment=THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',`vec3 CustomToneMapping(vec3 color){
+  const float K=${TONE.knee.toFixed(3)},D=1.-K;color=max(color*toneMappingExposure,vec3(0.));color*=(color+${TONE.toe[0].toFixed(4)})/(color+${TONE.toe[1].toFixed(4)});float p=max(color.r,max(color.g,color.b));if(p<=K)return color;
+  float q=1.-D*D/(p+D-K);return mix(color*(q/p),vec3(q),1.-1./(${TONE.desat.toFixed(3)}*(p-q)+1.));}`);
+renderer.toneMapping=THREE.CustomToneMapping;renderer.toneMappingExposure=TONE.exposure;
 fig.prepend(renderer.domElement);
+const ANISO=renderer.capabilities.getMaxAnisotropy(); // for every texture seen at a slant (texture.anisotropy=ANISO): the sharpest the card can do, at next to no cost
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x000000);
 scene.fog=new THREE.Fog(0x000000,32,80);
-scene.environment=new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(),.04).texture;
-scene.environmentIntensity=.5;
+// the studio: what lights and is mirrored in everything, in every world that brings no environment of its own. One shader on a sphere, drawn
+// once into a small cube and blurred per roughness (PMREM), so it costs nothing to load. A dim dome over a dark floor, and soft boxes:
+// `at` = where a box hangs (a direction from the board; White sits at +z), `size` = its half width and height at distance 1, `soft` = how much of
+// it is a fading edge, `L` = its light (linear). The key hangs where the sun light comes from, so highlight and shadow agree; the strips
+// behind and beside draw the edges of the black pieces, from either player's side
+const STUDIO={intensity:1,top:[.144,.149,.16],side:[.062,.061,.058],floor:[.024,.018,.013],boxes:[
+  {at:[-9,11,5],size:[.17,.13],soft:.35,L:[10,9.3,8.2]},
+  {at:[.84,.46,-.37],size:[.09,.42],soft:.5,L:[4.6,5.2,6]},
+  {at:[-.78,.44,-.5],size:[.09,.42],soft:.5,L:[6,5.8,5.4]},
+  {at:[.7,.42,.62],size:[.4,.45],soft:.7,L:[1.26,1.3,1.4]}]};
+function studioEnv(S=STUDIO){
+  const v=new THREE.Vector3(),n=S.boxes.length,at=[],u=[],w=[],L=[];
+  for(const b of S.boxes){const c=v.fromArray(b.at).normalize().clone(),x=new THREE.Vector3(0,1,0).cross(c).normalize();at.push(c);u.push(x.clone().divideScalar(b.size[0]));w.push(c.clone().cross(x).divideScalar(b.size[1]));L.push(new THREE.Vector4(...b.L,b.soft))}
+  const m=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,uniforms:{at:{value:at},u:{value:u},w:{value:w},L:{value:L},top:{value:v.clone().fromArray(S.top)},mid:{value:v.clone().fromArray(S.side)},low:{value:v.clone().fromArray(S.floor)}},
+    vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:`uniform vec3 at[${n}],u[${n}],w[${n}],top,mid,low;uniform vec4 L[${n}];varying vec3 d;
+      void main(){vec3 r=normalize(d),c=r.y>0.?mix(mid,top,smoothstep(0.,.9,r.y)):mix(mid,low,smoothstep(0.,.25,-r.y));
+        for(int i=0;i<${n};i++){float k=dot(r,at[i]);if(k<=.05)continue;vec2 q=abs(vec2(dot(r,u[i]),dot(r,w[i]))/k),e=1.-smoothstep(vec2(1.-L[i].w),vec2(1.),q);c+=L[i].rgb*e.x*e.y;}
+        gl_FragColor=vec4(c,1.);}`}),ball=new THREE.Mesh(new THREE.SphereGeometry(10,32,16),m),box=new THREE.Scene(),gen=new THREE.PMREMGenerator(renderer);
+  box.add(ball);const t=gen.fromScene(box,0,.1,20).texture;gen.dispose();ball.geometry.dispose();m.dispose();return t}
+scene.environment=studioEnv();scene.environmentIntensity=STUDIO.intensity;
 const camera=new THREE.PerspectiveCamera(40,1,.1,600); // far: the dimension's colossal pieces and sky reach ~220 from a pulled-back camera (the room's fog ends at 80)
 
 let flipped=false; // the camera is in its own section, before the loop
 
+// the sun's shadow is a soft box's: crisp where a piece touches the board, softer the farther the shadow falls from what casts it. First a few
+// taps at growing distances above the surface find how far away the caster is, then the edge is blurred by that distance times `soft`, the
+// tangent of half the light's angle (a large soft box .1, a clear sun .025). shadow.radius carries it; 1 or more = three's own small filter,
+// used with High quality off. half/near/far: the shadow camera (the table with its legs fits)
+const SUN={half:17,near:1,far:90,soft:{room:.1,woods:.03,plains:.03,heaven:.035,city:.16}};
+{const C=THREE.ShaderChunk,f=x=>x.toFixed(6),U=1/(2*SUN.half),Z=1/(SUN.far-SUN.near);
+  // n taps on a disc turned by q (cosine, sine), r wide, each `t` above the surface. A tap off to the side looks higher up by as much: a sloping
+  // surface does not shade itself. Written out one by one: in a loop the Direct3D compiler warns about every one of them
+  const taps=(n,r,t='0.')=>Array.from({length:n},(_,j)=>{const a=j*2.399963,l=Math.sqrt((j+.5)/n);
+    return`textureLod(m,vec3(c.xy+q*vec2(${f(Math.cos(a)*l)},${f(Math.sin(a)*l)})*${r},c.z-(${t}+${f(l/U)}*${r})*${f(Z)}),0.)`}).join('+');
+  C.shadowmap_pars_fragment+=`
+  #if defined( USE_SHADOWMAP ) && defined( SHADOWMAP_TYPE_PCF ) && NUM_DIR_LIGHT_SHADOWS > 0
+  float getSunShade(sampler2DShadow m,vec2 size,float k,float bias,float soft,vec4 c){
+    c.z+=bias;float phi=interleavedGradientNoise(gl_FragCoord.xy)*PI2,px=1./size.x,shade=1.;mat2 q=mat2(cos(phi),sin(phi),-sin(phi),cos(phi));
+    if(c.x>=0.&&c.x<=1.&&c.y>=0.&&c.y<=1.&&c.z<=1.){
+      float w=soft*${f(2.6*U)};
+      if(soft>=1.)shade=.2*(${taps(5,'(soft*px)')});
+      else if(${taps(6,'w')}<5.999||textureLod(m,c.xyz,0.)<1.){ // else nothing is about: plainly lit, as most of the board is
+        float r,g,last=0.,sum=0.;
+        ${[4,3,2,1,0].map(i=>{const t=.06*2.9**i;return`r=max(${f(t*U)}*soft,px);g=max(1.-.2*(${taps(5,'r',f(t))}),last);sum+=(g-last)*${f(t*1.7)};last=g;`}).join('\n        ')} // each step's share of the casters, at its middle distance
+        float far=last>0.?sum/last:.06;r=max(min(far*soft,.35+.1*far)*${f(U)},px*1.4);
+        shade=(${taps(18,'r')})/18.;}}
+    return mix(1.,shade,k);}
+  #endif
+`;
+  for(const n of ['lights_fragment_begin','shadowmask_pars_fragment'])C[n]=C[n].replaceAll('getShadow( directionalShadowMap[ i ]','getSunShade( directionalShadowMap[ i ]');
+  const lit='( directLight.visible && receiveShadow ) ? getSunShade(';C.lights_fragment_begin=C.lights_fragment_begin.replace(lit,lit.replace(' )',' && dot(geometryNormal,directLight.direction)>0. )'))} // a side turned away from the sun needs no shadow
 // lights
-const hemi=new THREE.HemisphereLight(0xfff4e0,0x2a1c12,.55);scene.add(hemi);
-const sun=new THREE.DirectionalLight(0xffeed6,2.6);
-sun.position.set(-6,13,7);sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);
-Object.assign(sun.shadow.camera,{left:-17,right:17,top:17,bottom:-17,near:1,far:90});sun.shadow.bias=-.0002;sun.shadow.normalBias=.02;sun.shadow.radius=3;
+const hemi=new THREE.HemisphereLight(0x66625b,0x2a1c12,.3);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xffeed6,3.5);
+sun.position.set(-9,11,5);sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);
+Object.assign(sun.shadow.camera,{left:-SUN.half,right:SUN.half,top:SUN.half,bottom:-SUN.half,near:SUN.near,far:SUN.far});sun.shadow.bias=-.0001;sun.shadow.normalBias=.03;sun.shadow.radius=SUN.soft.room;
 scene.add(sun);
-const rim=new THREE.DirectionalLight(0xbfd4ff,.9);rim.position.set(7,6,-9);scene.add(rim);
-const warm=new THREE.PointLight(0xffb070,18,30,2);warm.position.set(6,5,6);scene.add(warm);
+const rim=new THREE.DirectionalLight(0xbfd4ff,.5);rim.position.set(7,6,-9);scene.add(rim);
+const warm=new THREE.PointLight(0xffb070,0,30,2);warm.position.set(6,5,6);scene.add(warm);
 
 // wood helpers
 const rnd=(a,b)=>a+Math.random()*(b-a);
@@ -566,17 +631,17 @@ function grain(g,x,y,w,h,base,dark,light,vertical,lines){
 // a canvas of the given size (square when one size is given), and a texture of one (colour by default; anisotropy: the most the GPU allows unless given)
 // the 3D models: the files in models/ beside the page (GitHub Pages, a local preview); the claude.ai artifact cannot serve .glb
 // files beside its page, so there they come from its assets instead
-const MODELS={pieces:['models/chess_pieces.glb','/_blob/92af44aabd60302c1c6be0e4cfcdfb27'],figure:['models/shadowkin.glb','/_blob/8a17917ed0862d4a3901d0f92121516d']};
+const MODELS={pieces:['models/pieces2.glb','/_blob/92af44aabd60302c1c6be0e4cfcdfb27'],figure:['models/shadowkin.glb','/_blob/8a17917ed0862d4a3901d0f92121516d']};
 const loadModel=(loader,[file,asset])=>loader.loadAsync(file).catch(()=>loader.loadAsync(asset));
 // saved settings: storage can be off (private windows, blocked cookies), so a failed read is null and a failed write is skipped
 const lsGet=k=>{try{return localStorage.getItem(k)}catch{return null}},lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
 const mkCv=(w,h=w)=>Object.assign(document.createElement('canvas'),{width:w,height:h});
-const canvasTex=(cv,srgb=true,an=renderer.capabilities.getMaxAnisotropy())=>{const t=new THREE.CanvasTexture(cv);if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=an;return t};
+const canvasTex=(cv,srgb=true,an=ANISO)=>{const t=new THREE.CanvasTexture(cv);if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=an;return t};
 
 // board top: maple and walnut squares, walnut border, brass inlay, coordinates (2048px)
-const FW=9.3;
+const FW=9.3,WOODX=matchMedia('(pointer:coarse)').matches?1:1.5; // wood canvases are drawn at 1.5 times their layout size, except on phones
 function boardTexture(){
-  const S=2048,u=S/FW,m=(FW-8)/2*u,cv=mkCv(S);const g=cv.getContext('2d');
+  const S=2048,u=S/FW,m=(FW-8)/2*u,cv=mkCv(S*WOODX);const g=cv.getContext('2d');g.scale(WOODX,WOODX);
   grain(g,0,0,S,S,'#3b2315','#1a0d06','#6a4127',false,260);
   for(let r=0;r<8;r++)for(let f=0;f<8;f++){
     const x=m+f*u,y=m+(7-r)*u,light=(f+r)%2===1;
@@ -598,7 +663,7 @@ function boardTexture(){
 }
 const topCv=boardTexture();
 const topTex=canvasTex(topCv);topTex.repeat.set(1/FW,1/FW);topTex.offset.set(.5,.5);
-const bumpTex=canvasTex(topCv,false);bumpTex.repeat.copy(topTex.repeat);bumpTex.offset.copy(topTex.offset);
+const bumpCv=mkCv(2048);bumpCv.getContext('2d').drawImage(topCv,0,0,2048,2048);const bumpTex=canvasTex(bumpCv,false);bumpTex.repeat.copy(topTex.repeat);bumpTex.offset.copy(topTex.offset);
 const sideCv=mkCv(1024,128);
 grain(sideCv.getContext('2d'),0,0,1024,128,'#3b2315','#1a0d06','#6a4127',false,60);
 const sideTex=canvasTex(sideCv);sideTex.wrapS=sideTex.wrapT=THREE.RepeatWrapping;sideTex.repeat.set(.4,2);
@@ -610,10 +675,18 @@ function roundRect(w,r){const s=new THREE.Shape(),h=w/2;
 const BD=.36,BT=.05;
 const boardGeo=new THREE.ExtrudeGeometry(roundRect(FW-.1,.18),{depth:BD,bevelEnabled:true,bevelThickness:BT,bevelSize:.05,bevelSegments:6,curveSegments:10});
 boardGeo.rotateX(-Math.PI/2);boardGeo.translate(0,-(BD+BT),0);
+// an extruded slab comes with one normal per facet, so its rounded edge glints in blocks: blend the edge's normals, keep the flat faces flat
+function smoothEdge(g){const P=g.attributes.position,N=g.attributes.normal,at=new Map(),key=i=>[P.getX(i),P.getY(i),P.getZ(i)].map(v=>Math.round(v*1e4)).join();
+  const a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3(),n=new THREE.Vector3();
+  for(let i=0;i<P.count;i+=3){a.fromBufferAttribute(P,i);b.fromBufferAttribute(P,i+1).sub(a);c.fromBufferAttribute(P,i+2).sub(a);b.cross(c); // length: twice the facet's area
+    const flat=Math.abs(b.y)>.9999*b.length();for(let k=i;k<i+3;k++){const q=key(k);let e=at.get(q);if(!e)at.set(q,e={sum:new THREE.Vector3(),flat:0});if(flat)e.flat=Math.sign(b.y);else e.sum.add(b)}}
+  for(let i=0;i<P.count;i++){if(Math.abs(N.getY(i))>.9999)continue;const e=at.get(key(i));if(e.flat)n.set(0,e.flat,0);else n.copy(e.sum).normalize();N.setXYZ(i,n.x,n.y,n.z)}
+  return g}
+smoothEdge(boardGeo);
 const board=new THREE.Mesh(boardGeo,[topMat,sideMat]);
 board.castShadow=board.receiveShadow=true;scene.add(board);
 // table
-const tCv=mkCv(1024);const tg=tCv.getContext('2d');
+const tCv=mkCv(1024*WOODX);const tg=tCv.getContext('2d');tg.scale(WOODX,WOODX);
 for(let i=0;i<8;i++){grain(tg,i*128,0,128,1024,i%2?'#2a1a10':'#2f1d12','#120904','#4a2e1b',true,40);tg.fillStyle='rgba(0,0,0,.5)';tg.fillRect(i*128,0,2,1024)}
 const tTex=canvasTex(tCv);tTex.wrapS=tTex.wrapT=THREE.RepeatWrapping;tTex.repeat.set(.12,.12);
 const tableMat=new THREE.MeshPhysicalMaterial({map:tTex,roughness:.62,clearcoat:.2,clearcoatRoughness:.35,envMapIntensity:.45});
@@ -626,7 +699,7 @@ const table=new THREE.Group();scene.add(table);
   s.moveTo(-w+r,-d);s.lineTo(w-r,-d);s.quadraticCurveTo(w,-d,w,-d+r);s.lineTo(w,d-r);s.quadraticCurveTo(w,d,w-r,d);
   s.lineTo(-w+r,d);s.quadraticCurveTo(-w,d,-w,d-r);s.lineTo(-w,-d+r);s.quadraticCurveTo(-w,-d,-w+r,-d);
   const g=new THREE.ExtrudeGeometry(s,{depth:TT-.16,bevelEnabled:true,bevelThickness:.08,bevelSize:.08,bevelSegments:6,curveSegments:16});
-  g.rotateX(-H);g.translate(0,tableY-(TT-.08),0);
+  g.rotateX(-H);g.translate(0,tableY-(TT-.08),0);smoothEdge(g);
   const top=new THREE.Mesh(g,[tableMat,tableEdge]);top.castShadow=top.receiveShadow=true;table.add(top);
   // apron under the top
   const ay=tableY-TT-.6;
@@ -656,7 +729,7 @@ const eyeMat=new THREE.MeshPhysicalMaterial({color:0x0b0806,roughness:.15,clearc
 // video style: Poly Haven's CC0 "Chess Set" by Riley Queen (polyhaven.com/a/chess_set), its six white piece meshes packed into
 // models/chess_pieces.glb, given the reference Short's finish (satin black, matte off-white) and googly eyes facing the opponent
 const toon={
-  w:new THREE.MeshPhysicalMaterial({color:0xece6da,roughness:.7,sheen:.15,sheenRoughness:.8,sheenColor:0xfff4e6}), // warm bisque
+  w:new THREE.MeshPhysicalMaterial({color:0xfffbf4,emissive:new THREE.Color(.2,.193,.181),envMapIntensity:1.6,roughness:.7,sheen:.15,sheenRoughness:.8,sheenColor:0xfff4e6}), // warm white; the emissive is a soft fill, so the shaded side stays white instead of going grey
   b:new THREE.MeshPhysicalMaterial({color:0x27272b,roughness:.6,envMapIntensity:.8})}; // satin charcoal, broad soft highlights
 const toonGroove={w:new THREE.MeshStandardMaterial({color:0x8e8a84,roughness:.8}),b:new THREE.MeshStandardMaterial({color:0x050505,roughness:.8})};
 const sclera=new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:.2,clearcoat:1,clearcoatRoughness:.05});
@@ -686,7 +759,8 @@ const redEyes={w:0,b:0,state:null,on:{w:false,b:false},big:new Set(),hot:new Set
 const BIG_EYES={grow:.6,spring:170,damp:9}; // how much bigger an eye in trouble gets, and its springy pop (a little overshoot)
 // pieces in trouble, and the king of a side threatened with mate in one, pulse red: while one does, it wears its own copies of the
 // shared piece materials (so only it turns red), and gives them back once it has faded out
-const HOT={red:new THREE.Color(0xd8140a),tint:.55,glow:.45,fade:6}; // the red, how far the colour goes to it, how much it glows, fade rate
+const HOT={red:new THREE.Color(0xd8140a),tint:.55,glow:.45,fade:6,calm:.83}; // the red, how far the colour goes to it, how much it glows, fade rate;
+// calm: while hot, a piece's own colour is held to this brightness and its own fill and extra reflections fade out, so a bright white piece turns as red as a duller one
 const HOT_BASE=new Set([mats.w,mats.b,toon.w,toon.b]); // the shared piece materials a hot piece swaps for its own copies
 function updateHot(dt,beat){
   for(const g of meshes.values()){const want=g.visible&&redEyes.hot.has(g.userData.id);
@@ -696,7 +770,9 @@ function updateHot(dt,beat){
       if(!hs.own.has(b))hs.own.set(b,b.clone());hs.meshes.push([o,b]);o.material=hs.own.get(b)}});
     hs.k+=((want?1:0)-hs.k)*(1-Math.exp(-dt*HOT.fade));
     if(!want&&hs.k<.01){for(const[o,b]of hs.meshes)o.material=b;for(const m of hs.own.values())m.dispose();g.userData.hot=null;continue}
-    for(const[b,m]of hs.own){const k=hs.k*beat;m.color.copy(b.color).lerp(HOT.red,k*HOT.tint);m.emissive.setRGB(k*HOT.glow,0,0)}}}
+    for(const[b,m]of hs.own){const k=hs.k*beat,q=Math.min(1,Math.max(0,k)),c=m.color.copy(b.color),top=Math.max(c.r,c.g,c.b);
+      if(top>HOT.calm)c.multiplyScalar(1-q*(1-HOT.calm/top));c.lerp(HOT.red,k*HOT.tint);
+      m.emissive.copy(b.emissive).multiplyScalar(1-q);m.emissive.r+=k*HOT.glow;m.envMapIntensity=b.envMapIntensity+(1-b.envMapIntensity)*q}}}
 // a brilliant move (!!): each of the piece's eyes shows a wobbling teal exclamation point in place of its pupil, so the pair reads "!!"
 const BRIL_EYES={bang:.72,wobble:.2,wobbleRate:7,pop:.35,awe:2.6,aweSize:.75}; // "!" size (eye radii), wobble (radians) and its rate, how long it takes to pop in (s),
 // and how long every other piece gapes at it in awe (s) with how big its eyes go then (as a share of BIG_EYES.grow)
@@ -843,9 +919,31 @@ function videoPiece(g,T,c){
   for(const sg of[-1,1]){const e=googlyEye(es,c);e.position.set(sg*es*1.02,ey,d);e.rotation.y=sg*.3;body.add(e);g.userData.eyes.push(e)} // side by side, splayed a little
   if(T==='K'){g.userData.cross=add(P.cross,m);
     const slot=new THREE.Group();slot.position.y=VIDEO.crownY;slot.scale.setScalar(VIDEO.crownS);body.add(slot);g.userData.slot=slot;g.userData.kc=c}}
+// the classic set in polished stone: the same meshes without eyes, in the chess set's own marble. Its five textures are fetched the first
+// time the classic set is shown; until all are in (or if one fails, or the meshes have no UVs) the turned shapes above stand in
+const STONE={w:null,b:null,load:null};
+const isStone=T=>!!STONE.w&&!!VIDEO.parts&&Object.values(VIDEO.parts[T]).every(g=>!g||g.attributes.uv);
+function loadStone(){return STONE.load??=(async()=>{
+  const L=new THREE.ImageBitmapLoader(),tex=async(f,srgb)=>{const t=new THREE.Texture(await L.loadAsync(`models/pieces_${f}.avif`));
+    t.flipY=false;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=ANISO;if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.needsUpdate=true;return t};
+  const[wd,bd,normalMap,wo,bo]=await Promise.all([tex('white_diff',true),tex('black_diff',true),tex('nor'),tex('white_orm'),tex('black_orm')]);
+  for(const t of[wd,bd,normalMap,wo,bo])renderer.initTexture(t);
+  const mk=(map,orm,o)=>new THREE.MeshPhysicalMaterial({map,normalMap,aoMap:orm,roughnessMap:orm,roughness:1,metalness:0,shadowSide:THREE.FrontSide,
+    normalScale:new THREE.Vector2(1,-1),...o}); // glTF UVs without tangents: green flipped, as GLTFLoader does, or seams show
+  const w=mk(wd,wo,{emissive:new THREE.Color(.45,.45,.45),emissiveMap:wd,envMapIntensity:1.6,clearcoat:.35,clearcoatRoughness:.25}),b=mk(bd,bo,{clearcoat:.6,clearcoatRoughness:.22});
+  HOT_BASE.add(w).add(b);Object.assign(STONE,{w,b});
+  const swap=()=>{if(pieceSet!=='classic'||!VIDEO.parts)return; // the other set is on, or the meshes are still loading: they rebuild when they arrive
+    if(reach||landing||[...meshes.values()].some(g=>g.userData.anim))return void setTimeout(swap,60); // never cut a move short
+    rebuildPieces()};swap()})().catch(err=>console.warn('Stone textures unavailable; the classic set stays plain',err))}
+function stonePiece(g,T,c){const P=VIDEO.parts[T],body=new THREE.Group();body.rotation.y=c==='w'?Math.PI:0;g.add(body);
+  const add=geo=>{const o=new THREE.Mesh(geo,STONE[c]);o.castShadow=o.receiveShadow=true;body.add(o);return o};
+  add(P.body);if(P.slit)add(P.slit).castShadow=false;
+  if(T==='K'){g.userData.cross=add(P.cross);
+    const slot=new THREE.Group();slot.position.y=VIDEO.crownY;slot.scale.setScalar(VIDEO.crownS);body.add(slot);g.userData.slot=slot;g.userData.kc=c}}
 function pieceMesh(t){
   const T=t.toUpperCase(),c=t===T?'w':'b',g=new THREE.Group(),m=mats[c];g.userData.t=t;
   if(isToon()){videoPiece(g,T,c);scene.add(g);return g}
+  if(pieceSet==='classic'){loadStone();if(isStone(T)){stonePiece(g,T,c);scene.add(g);return g}}
   const add=(geo,mat=m)=>{const o=new THREE.Mesh(geo,mat);o.castShadow=o.receiveShadow=true;g.add(o);return o};
   add(lathe(T));
   if(T==='R')rookTop().forEach(x=>add(x));
@@ -871,7 +969,7 @@ const VIDEO_SQUARE=.0579,KING_CROSS_Y=1.42; // the model's square size; the king
 function splitAbove(geo,y){const idx=geo.index.array,pos=geo.attributes.position,lo=[],hi=[];
   for(let i=0;i<idx.length;i+=3){const a=idx[i],b=idx[i+1],c=idx[i+2];(Math.min(pos.getY(a),pos.getY(b),pos.getY(c))>y?hi:lo).push(a,b,c)}
   const part=l=>{const g=geo.clone();g.setIndex(l);return g};return[part(lo),part(hi)]}
-loadModel(new GLTFLoader(),MODELS.pieces).then(gl=>{const parts={};
+loadModel(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder),MODELS.pieces).then(gl=>{const parts={};
   for(const node of gl.scene.children){const geos=[];node.traverse(o=>{if(o.isMesh)geos.push(o.geometry.clone().scale(1/VIDEO_SQUARE,1/VIDEO_SQUARE,1/VIDEO_SQUARE))});
     geos.sort((a,b)=>b.attributes.position.count-a.attributes.position.count); // the body first; the bishop's slit insert is the small one
     parts[node.name]={body:geos[0],slit:geos[1]}}
@@ -879,7 +977,7 @@ loadModel(new GLTFLoader(),MODELS.pieces).then(gl=>{const parts={};
   VIDEO.parts=parts;
   // crowns are built for a head of radius .262 with their slot at y 1.015; this king's head is widest (.2) at 1.32
   VIDEO.crownS=.2/.262;VIDEO.crownY=1.32-(1.08-1.015)*VIDEO.crownS;
-  if(pieceSet==='cartoon')rebuildPieces();
+  if(pieceSet==='cartoon'||STONE.w)rebuildPieces();
 }).catch(err=>{console.warn('Video-style pieces unavailable; using the classic set',err);
   const o=$('pieceSet').querySelector('option[value="cartoon"]');o.disabled=true;o.textContent+=' (could not load)';$('pieceSet').value='classic'});
 const meshes=new Map();
@@ -1003,18 +1101,40 @@ function mark(geo,mat,sq,y){const o=new THREE.Mesh(geo,mat);const[x,z]=xz(sq);o.
 // the overlay: drawn after the shading passes (ambient occlusion, depth blur), so a badge floating in front of the hooded figure or
 // the pieces is never darkened or blurred by what lies behind it
 const overlay=new THREE.Scene(),fxTop=new THREE.Group();overlay.add(fxTop);
-let composer=null,hd=true,bokeh=null,mono=null; // mono: the black-and-white filter, on in the yin-yang world
+let composer=null,hd=true,bokeh=null,mono=null,plainMono=null; // mono: the black-and-white filter, on in the yin-yang world; plainMono: that world's frame with High quality off
 try{
   composer=new EffectComposer(renderer);
-  composer.addPass(new RenderPass(scene,camera));
-  const ao=new GTAOPass(scene,camera,1,1);ao.blendIntensity=.9;
+  // the scene is drawn into its own target with 4 samples a pixel (the canvas's own antialiasing never sees a composer frame), so outlines,
+  // the inlay and the letters are smooth before anything else happens; the passes after it work on the resolved picture, one sample each.
+  // SMAA at the end still tidies what the samples cannot: steps inside textures, and edges next to very bright light
+  const stage=new RenderPass(scene,camera),shot=new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType,samples:4}),stageRender=stage.render.bind(stage);
+  stage.setSize=(w,h)=>shot.setSize(w,h);stage.render=(r,write,read,...a)=>stageRender(r,write,shot,...a);composer.addPass(stage);
+  const ao=new GTAOPass(scene,camera,1,1);ao.blendIntensity=1;
   // a backdrop (userData.noAO: the photo worlds' dome and ground) is left out of the occlusion pass, as it leaves out points and lines:
   // the dome's floor keeps a sphere's normals, so it read as steep walls and came out dark
   const aoHide=ao._overrideVisibility.bind(ao);ao._overrideVisibility=()=>{aoHide();
     scene.traverse(o=>{if(o.userData.noAO&&o.visible){o.visible=false;ao._visibilityCache.push(o)}})};
-  ao.updateGtaoMaterial({radius:.35,distanceExponent:1.5,thickness:1,scale:1});
+  const aoRender=ao.render.bind(ao);ao.render=(r,write,read,...a)=>aoRender(r,write,shot,...a); // it takes the scene's own target, and passes it on shaded
+  // how far (squares) and how deep one thing darkens another: wide enough to set a piece on its square, `thickness` short enough that a near
+  // piece leaves no dark halo on what stands behind it. It looks in five directions a pixel, four steps each: in three's three for so few samples it showed as grain
+  ao.updateGtaoMaterial({radius:1.3,distanceExponent:2,thickness:1,distanceFallOff:.15,scale:1.15,samples:20});ao.gtaoMaterial.fragmentShader=ao.gtaoMaterial.fragmentShader.replace('SAMPLES < 30 ? 3 : 5','5');ao.updatePdMaterial({radius:8,depthPhi:4});
+  // the search itself runs at half the size, a quarter of the pixels: its denoise is full size and follows the edges, and no difference shows
+  const aoSize=ao.setSize.bind(ao);ao.setSize=(w,h)=>{aoSize(w,h);const x=Math.ceil(w/2),y=Math.ceil(h/2);ao.gtaoRenderTarget.setSize(x,y);ao.gtaoMaterial.uniforms.resolution.value.set(x,y)};
   // depth of field: the director turns it on for a strong push in; it renders the scene's depth once more, so it costs nothing while off
   bokeh=new BokehPass(scene,camera,{focus:10,aperture:0,maxblur:.005});bokeh.enabled=false;
+  // its blur is our own, on the same uniforms: 48 taps on a disc, where a neighbour counts only as far as its own blur reaches and what lies
+  // behind a sharp edge never spreads over it, so an outline in focus stays clean against a soft background. The distance comes straight from a
+  // depth texture: three's packs it into half floats, too coarse here, and the blur came in steps
+  bokeh._renderTargetDepth.depthTexture=new THREE.DepthTexture(1,1,THREE.UnsignedIntType);bokeh.uniforms.tDepth.value=bokeh._renderTargetDepth.depthTexture;
+  Object.assign(bokeh.materialBokeh.defines,{DEPTH_PACKING:0});bokeh.materialBokeh.fragmentShader=`#include <common>
+    #include <packing>
+    varying vec2 vUv;uniform sampler2D tColor,tDepth;uniform float maxblur,aperture,nearClip,farClip,focus,aspect;
+    float away(vec2 p){return -perspectiveDepthToViewZ(texture2D(tDepth,p).x,nearClip,farClip);}
+    float reach(float z){return min(abs(z-focus)*aperture,maxblur)*.5;} // how far a point spreads, as a share of the frame's width
+    void main(){float z=away(vUv),own=reach(z),R=maxblur*.5,px=1./float(textureSize(tColor,0).x);vec3 sum=texture2D(tColor,vUv).rgb;float n=1.;
+      for(int i=0;i<48;i++){float r=sqrt((float(i)+.5)/48.)*R,a=float(i)*2.399963;vec2 p=vUv+vec2(cos(a),sin(a)*aspect)*r;
+        float d=away(p),s=reach(d);if(d>z)s=min(s,own*2.);float m=smoothstep(r-px,r+px,s);sum+=mix(sum/n,texture2D(tColor,p).rgb,m);n+=1.;}
+      gl_FragColor=vec4(sum/n,1.);}`;
   // see-through layers (noDOF) stay out of the depth blur's own depth pass, where they would stand as solid shapes
   const bokehRender=bokeh.render.bind(bokeh);bokeh.render=(...a)=>{const hid=[];scene.traverse(o=>{if(o.userData.noDOF&&o.visible){o.visible=false;hid.push(o)}});
     bokehRender(...a);for(const o of hid)o.visible=true};
@@ -1023,7 +1143,11 @@ try{
   mono=new ShaderPass({uniforms:{tDiffuse:{value:null}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:'uniform sampler2D tDiffuse;varying vec2 vUv;void main(){vec4 c=texture2D(tDiffuse,vUv);gl_FragColor=vec4(vec3(dot(c.rgb,vec3(.2126,.7152,.0722))),c.a);}'});
   mono.enabled=false;
-  composer.addPass(ao);composer.addPass(bokeh);composer.addPass(top);composer.addPass(mono);composer.addPass(new OutputPass());composer.addPass(new SMAAPass());
+  composer.addPass(ao);composer.addPass(bokeh);composer.addPass(top);composer.addPass(mono);const tone=new OutputPass();composer.addPass(tone);composer.addPass(new SMAAPass());
+  // High quality off draws straight to the canvas, where no filter can follow; the black-and-white world still needs its own, so there the frame
+  // goes by way of the scene's target: the picture, the overlay, the filter, the tone curve, and none of the costly passes
+  plainMono=()=>{renderer.setRenderTarget(shot);renderer.render(scene,camera);renderer.autoClear=false;renderer.render(overlay,camera);renderer.autoClear=true;
+    mono.renderToScreen=false;mono.render(renderer,composer.writeBuffer,shot);tone.renderToScreen=true;tone.render(renderer,null,composer.writeBuffer);renderer.setRenderTarget(null)};
 }catch(err){console.warn('Post-processing unavailable',err);composer=null;hd=false}
 
 /* ---------- game state & UI ---------- */
@@ -1074,7 +1198,7 @@ function ui(){gradeLine(); // starts grading a changed line (returns at once whe
     const cur=ol.querySelector('.cur');if(cur)cur.scrollIntoView({block:'nearest'});else ol.scrollTop=0}
   for(const[id,dis]of[['navStart',!ply&&!beat],['navBack',!ply&&!beat],['navFwd',atEnd()],['navEnd',atEnd()]])$(id).disabled=dis;
   const caps={w:[],b:[]};history.forEach(h=>{if(h.cap)caps[color(h.cap)].push(GLYPH[h.cap.t])});
-  $('captured').innerHTML=`<div title="Captured white pieces">${caps.w.join('')||'&nbsp;'}</div><div title="Captured black pieces">${caps.b.join('')||'&nbsp;'}</div>`;
+  $('captured').innerHTML=(caps.w.length?`<div title="Captured white pieces">${caps.w.join('')}</div>`:'')+(caps.b.length?`<div title="Captured black pieces">${caps.b.join('')}</div>`:'');
 }
 const GLIDE=.38; // seconds a piece takes to glide to its square, at Piece speed 1
 let pieceSpeed=1; // Captura's Game Speed: scales only the pieces' glides; the camera, figure and fish keep real time
@@ -1266,7 +1390,7 @@ let fishJump=null;
 // the real fish: a photo-textured barramundi (Microsoft, CC0, from the Khronos glTF samples; textures shrunk to JPEG) fitted into the
 // drawn fish's own box, nose to tail, so every path above still clears the board. The drawn fish stays until it loads, and if it fails.
 // Its tail does not swing on a pivot: the shader bends the body toward the tail by the same wag, more the further back
-const REALFISH={file:'models/barramundi.glb',bend:.32,turn:-H} /* turn: its nose to local -x, as the drawn fish (measured: the tall thin tail fin was at -x with +H) */,fishBend={value:0};
+const REALFISH={file:'models/barramundi2.glb',bend:.32,turn:-H} /* turn: its nose to local -x, as the drawn fish (measured: the tall thin tail fin was at -x with +H) */,fishBend={value:0};
 new GLTFLoader().loadAsync(REALFISH.file).then(gl=>{let src=null;gl.scene.updateMatrixWorld(true);gl.scene.traverse(o=>{if(o.isMesh&&!src)src=o});if(!src)return;
   const g=src.geometry.clone().applyMatrix4(src.matrixWorld).rotateY(REALFISH.turn);g.computeBoundingBox();const b=g.boundingBox,F=FISH.box;
   const k=(F.max.x-F.min.x)/(b.max.x-b.min.x);g.translate(-b.min.x,-(b.min.y+b.max.y)/2,-(b.min.z+b.max.z)/2).scale(k,k,k).translate(F.min.x,(F.min.y+F.max.y)/2,0);
@@ -2851,7 +2975,7 @@ function updateEmblem(dt,time){
 const PLAQUE={w:8.2,d:1.45,r:.4,sink:.2,rise:.55,tilt:.9,hingeZ:-5.45,px:[2048,362]}; // tilt: stands up toward the camera, hinged on its front edge
 const plaqueCv=mkCv(...PLAQUE.px);
 const plaqueTex=canvasTex(plaqueCv,true,8);
-const PLQ={face:clip(new THREE.MeshPhysicalMaterial({color:0x8c8c8c,map:plaqueTex,emissive:0xffffff,emissiveMap:plaqueTex,emissiveIntensity:.5,roughness:.4,clearcoat:.7,clearcoatRoughness:.25})),
+const PLQ={face:clip(new THREE.MeshPhysicalMaterial({color:0x8c8c8c,map:plaqueTex,emissive:0xffffff,emissiveMap:plaqueTex,emissiveIntensity:.5,roughness:.62,clearcoat:.2,clearcoatRoughness:.5})),
   side:clip(new THREE.MeshPhysicalMaterial({color:0xb48a3c,roughness:.3,metalness:1}))};
 const plaque={root:new THREE.Group(),hold:new THREE.Group(),shown:null,want:null,t:0,phase:'down',line:null};
 table.add(plaque.root);plaque.root.position.set(0,tableY,PLAQUE.hingeZ);plaque.root.add(plaque.hold);
@@ -2889,7 +3013,7 @@ function updatePlaque(dt){
    table with the first move and sinks when the board is back at the start; past SHEET.rows rows it keeps the latest in view ---------- */
 const SHEET={w:2.7,d:9.1,r:.25,x:6.35,z:.05,rows:11,px:[640,2156],rise:.55,sink:.25};
 const sheetCv=mkCv(...SHEET.px),sheetTex=canvasTex(sheetCv,true,8);
-const sheetFace=clip(new THREE.MeshPhysicalMaterial({color:0x8c8c8c,map:sheetTex,emissive:0xffffff,emissiveMap:sheetTex,emissiveIntensity:.5,roughness:.45,clearcoat:.6,clearcoatRoughness:.3}));
+const sheetFace=clip(new THREE.MeshPhysicalMaterial({color:0x8c8c8c,map:sheetTex,emissive:0xffffff,emissiveMap:sheetTex,emissiveIntensity:.5,roughness:.65,clearcoat:.2,clearcoatRoughness:.5}));
 const sheet={root:new THREE.Group(),key:'',k:0,on:true};
 {const t=tileMesh(sheetFace,PLQ.side,SHEET.w,SHEET.d,SHEET.r);t.receiveShadow=true;sheet.root.add(t)}
 table.add(sheet.root);sheet.root.position.set(SHEET.x,tableY,SHEET.z);sheet.root.scale.y=.001;sheet.root.visible=false;
@@ -2965,8 +3089,8 @@ onOffButton('soundBtn','chess3d-sound',v=>{SND.on=v;if(sndOut)sndOut.gain.value=
    and stars. Near things give it scale: giant chess pieces drifting at
    every distance (they move against the sky as the camera moves). There the board floats on its own: no table, no floor. Built the
    first time it is chosen. */
-const LIGHT0={hemiSky:0xfff4e0,sun:[0xffeed6,2.6],warm:[0xffb070,18]}; // the room's own light; a world changes only what it names
-const WORLD={room:{table:true,fog:[0x000000,32,80],hemiGround:0x2a1c12,rim:[0xbfd4ff,.9]},
+const LIGHT0={hemiSky:0x66625b,sun:[0xffeed6,3.5],warm:[0xffb070,0]}; // the room's own light; a world changes only what it names
+const WORLD={room:{table:true,fog:[0x000000,32,80],hemiGround:0x2a1c12,rim:[0xbfd4ff,.5]},
   dim:{fog:[0x0d0622,60,260],hemiGround:0x3a1866,rim:[0xc49bff,1.5],floaters:96,nearest:55},
   // the yin-yang dimension, all in black and white (mono). big: a giant yin-yang lying face up far below the board, roll0 turning
   // its lobes to the sides of the starting view;
@@ -2979,20 +3103,20 @@ const WORLD={room:{table:true,fog:[0x000000,32,80],hemiGround:0x2a1c12,rim:[0xbf
      photo.view: the part of the photo behind the board from the starting camera (its across fraction u); sunU/sunEl: where its sun is;
      height: how high above the ground the photo was taken, in scene units (about 5 cm each: the board is a real board's size);
      shadow: how dark the table's shadow is on the ground (soft under cloud); patch (only where the photo's own nadir is smudged): where a sharp stretch of the photo's own ground lies (photo coordinates, scene units), laid under the board over the smeared spot below the camera */
-  woods:{photo:{file:'worlds/woods.jpg',view:.55,sunU:.6,sunEl:20,height:34,patch:[-28.2,-10.3]},fog:[0xb9c9a8,250,900],hemiSky:0xd5e8ff,hemiGround:0x55632f,
-    rim:[0xffe2b0,.6],sun:[0xffefd2,2.6],warm:[0xffd090,0],envK:.9,fish:false,table:true},
-  plains:{photo:{file:'worlds/plains.jpg',view:.28,sunU:.6,sunEl:61,height:34,patch:[23,19.3]},fog:[0xc4d6ea,300,1000],hemiSky:0xdcebff,hemiGround:0x6b6a3a,
-    rim:[0xfff0d8,.5],sun:[0xfff6e6,3],warm:[0xffd090,0],envK:1,fish:false},
-  city:{photo:{file:'worlds/city.jpg',view:.42,sunU:.94,sunEl:38,height:34,patch:[0,0],shadow:.3},fog:[0xb8c2cc,300,1000],hemiSky:0xdfe6ee,hemiGround:0x6e6a66, // overcast: a soft sun, more sky
-    rim:[0xe8eef5,.5],sun:[0xf2f4f7,1.2],warm:[0xffd090,0],envK:1.1,fish:false,table:true}, // table:true: the board sits on the table, standing on the ground // fish:false: a world with no fish in it (the moves glide on their own)
+  woods:{photo:{file:'worlds/woods.jpg',view:.55,sunU:.6003,sunEl:21.3,height:34,patch:[-28.2,-10.3]},fog:[0xb9c9a8,250,900],hemiSky:0,hemiGround:0, // no sky light of its own: the photo's light map holds the sky and the ground
+    rim:[0xffe2b0,.6],sun:[0xfff4dd,7.5],warm:[0xffd090,0],envK:5,fish:false,table:true},
+  plains:{photo:{file:'worlds/plains.jpg',view:.28,sunU:.6,sunEl:61,height:34,patch:[23,19.3]},fog:[0xc4d6ea,300,1000],hemiSky:0,hemiGround:0,
+    rim:[0xfff0d8,.3],sun:[0xfff6e6,3.1],warm:[0xffd090,0],envK:.95,fish:false},
+  city:{photo:{file:'worlds/city.jpg',view:.42,sunU:.94,sunEl:38,height:34,patch:[0,0],shadow:.3},fog:[0xb8c2cc,300,1000],hemiSky:0,hemiGround:0, // overcast: a soft sun, more sky
+    rim:[0xe8eef5,.2],sun:[0xfff1e0,1.5],warm:[0xffd090,0],envK:.4,fish:false,table:true}, // table:true: the board sits on the table, standing on the ground // fish:false: a world with no fish in it (the moves glide on their own)
   // heaven: the board high over a sea of clouds, late-afternoon sun. photo: Poly Haven kloofendal_48d_partly_cloudy_puresky (CC0), shown only above the horizon.
   // clouds: base = the deck's floor (the high heaps reach about base+amp*.85, ~-13; the average top ~-20); amp = heap height; radius = the grid's reach;
   // scale = the billows' base frequency (1/units); wind = drift (units/s); haze = aerial-perspective distance; sun/sunK = sunlight on the clouds (linear colour, strength);
   // sky = skylight; deck = the far deck's colour; grade = warm tint on the photo; dome = sky sphere radius (it follows the camera; keep it under far=600);
   // lift = brightening of the photo's lowest few degrees (its slate land haze) to a pale cloud-sea horizon;
   // octaves = billow octaves per pixel (the main quality and cost knob, 5..8); wisps = [height, opacity, seed] per layer
-  heaven:{photo:{file:'worlds/heaven.jpg',view:.56,sunU:.603,sunEl:48},fog:[0xdfe6ee,300,1000],hemiSky:0xcfe0ff,hemiGround:0xece2d2,
-    rim:[0xffe4bc,.7],sun:[0xffe6c4,2.8],warm:[0xffd090,0],envK:.9,fish:false,
+  heaven:{photo:{file:'worlds/heaven.jpg',view:.56,sunU:.5952,sunEl:47.9},fog:[0xdfe6ee,300,1000],hemiSky:0,hemiGround:0,
+    rim:[0xffe4bc,.3],sun:[0xffeed8,2.1],warm:[0xffd090,0],envK:1,fish:false,
     clouds:{base:-55,amp:24,radius:520,scale:.026,wind:[.32,.11],haze:450,sun:[1,.83,.62],sunK:1,sky:[.12,.16,.32],deck:[.85,.82,.78],
       grade:[1.035,1,.95],lift:1.3,dome:500,octaves:8,wisps:[[-35.5,.15,0],[-32,.08,37]]}},
   // interro: a police interview room. A steel table bolted to a VCT floor, painted block walls, one overhead LED troffer
@@ -3262,8 +3386,27 @@ const pmrem=new THREE.PMREMGenerator(renderer),PHOTO={radius:420,floorY,res:128,
 const photoTurn=P=>(P.view-.5)*Math.PI*2+H; // turn the photo so its u = view sits straight behind the board (-z) from the start
 function photoSun(P,out=new THREE.Vector3()){const a=(P.sunU-.5)*Math.PI*2-photoTurn(P),e=THREE.MathUtils.degToRad(P.sunEl);
   return out.set(Math.cos(e)*Math.cos(a),Math.sin(e),Math.cos(e)*Math.sin(a)).multiplyScalar(30)}
-function buildPhoto(C,key){const P=C.photo,root=new THREE.Group();root.visible=false;scene.add(root);
-  new THREE.TextureLoader().loadAsync(P.file).then(tex=>{tex.mapping=THREE.EquirectangularReflectionMapping;tex.colorSpace=THREE.SRGBColorSpace;
+// the light: worlds/<name>-env.hdr, the same photo small and in true brightness, its sun taken out (the sun light is that). Never the photo
+// itself: an 8K photo would make an environment map of half a gigabyte
+async function photoLight(P){const{HDRLoader}=await import('three/addons/loaders/HDRLoader.js');
+  const t=await new HDRLoader().loadAsync(P.file.replace('.jpg','-env.hdr'));t.mapping=THREE.EquirectangularReflectionMapping;return t}
+// the photo: 8K where the card can hold it (4K on phones and small cards), read off the main thread; the old .jpg if that fails
+const PHOTO_SIZE=renderer.capabilities.maxTextureSize>=8192&&!matchMedia('(pointer:coarse)').matches?'8k':'4k';
+async function photoTex(P){let tex;
+  try{tex=new THREE.Texture(await new THREE.ImageBitmapLoader().setOptions({imageOrientation:'flipY',premultiplyAlpha:'none'}).loadAsync(P.file.replace('.jpg',`-${PHOTO_SIZE}.avif`)));
+    tex.flipY=false;tex.needsUpdate=true} // (the loader has already flipped it)
+  catch{tex=await new THREE.TextureLoader().loadAsync(P.file)}
+  tex.mapping=THREE.EquirectangularReflectionMapping;tex.colorSpace=THREE.SRGBColorSpace;return tex}
+// a big photo is in memory only while its world is shown: loaded on entering (show(tex)), thrown away on leaving (hide())
+function photoWhileShown(root,P,show,hide){let tex=null,busy=false;
+  const drop=t=>{t.dispose();t.image?.close?.()};
+  root.userData.enter=()=>{if(tex||busy)return;busy=true;
+    photoTex(P).then(t=>{if(built[world]!==root){drop(t);return}tex=t;show(t)}).catch(e=>console.warn('World photo unavailable',P.file,e)).finally(()=>{busy=false})};
+  root.userData.leave=()=>{if(!tex)return;hide();drop(tex);tex=null}}
+function buildPhoto(C){const P=C.photo,root=new THREE.Group();root.visible=false;scene.add(root);
+  let shown=null; // the sky and the ground patch, made with the first photo
+  photoWhileShown(root,P,tex=>{tex.anisotropy=ANISO;
+    if(shown){shown.sky.material.map=tex;shown.nadir.material.uniforms.map.value=tex;shown.sky.visible=true;shown.nadir.visible=!!P.patch;return}
     const sky=new GroundedSkybox(tex,P.height,PHOTO.radius,PHOTO.res);sky.material.toneMapped=false;sky.material.fog=false;
     sky.position.y=PHOTO.floorY+P.height;sky.rotation.y=photoTurn(P);sky.renderOrder=-10;sky.userData.noAO=true;root.add(sky);
     // straight below the camera the photo's across-coordinate spins round within a few pixels, so the GPU picks its blurriest copy of the
@@ -3283,8 +3426,10 @@ function buildPhoto(C,key){const P=C.photo,root=new THREE.Group();root.visible=f
     const catcher=new THREE.Mesh(new THREE.PlaneGeometry(80,80).rotateX(-Math.PI/2),new THREE.ShadowMaterial({opacity:P.shadow??.5,depthWrite:false}));
     catcher.position.y=PHOTO.floorY+.03;catcher.receiveShadow=true;catcher.renderOrder=-8;catcher.visible=!!C.table;root.add(catcher);
     nadir.position.y=PHOTO.floorY+.02;nadir.renderOrder=-9;nadir.userData.noAO=true;nadir.visible=!!P.patch;root.add(nadir); // a photo with a clean nadir needs none
-    const env=pmrem.fromEquirectangular(tex).texture;root.userData.env=env;if(world===key)scene.environment=env;
-  }).catch(e=>console.warn('World photo unavailable',P.file,e));
+    shown={sky,nadir};
+  },()=>{shown.sky.visible=shown.nadir.visible=false});
+  photoLight(P).then(t=>{root.userData.env=pmrem.fromEquirectangular(t).texture;t.dispose();root.userData.envTurn=photoTurn(P);if(built[world]===root)lightFrom(root)})
+    .catch(e=>console.warn('World light unavailable',P.file,e));
   return root}
 /* ---------- heaven: the board floats high over a sea of clouds in a warm late-afternoon sun. The sky above the horizon is a real photo
    (Poly Haven kloofendal_48d_partly_cloudy_puresky, CC0); its lower half (mirrored haze) is never shown and never lights anything.
@@ -3293,7 +3438,7 @@ function buildPhoto(C,key){const P=C.photo,root=new THREE.Group();root.visible=f
    crests, sky and deck bounce), then hazed into the photo's own horizon colour, so the deck dissolves into the photo with no edge.
    Two thin layers of wisps drift above the tops. Built the first time it is chosen; drawn at once (a stand-in sky until the photo comes) ---------- */
 const HEAVEN_GLSL=NOISE_GLSL+`
-uniform sampler2D uMap;uniform float uTurn,uAmp,uBase,uScale,uHaze,uR,uDomeR,uLift;uniform int uOct;uniform vec2 uWind;uniform vec3 uL,uSun,uSky,uDeck,uGrade;
+uniform sampler2D uMap;uniform float uLod,uTurn,uAmp,uBase,uScale,uHaze,uR,uDomeR,uLift;uniform int uOct;uniform vec2 uWind;uniform vec3 uL,uSun,uSky,uDeck,uGrade;
 float h12(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 // value noise with its analytic gradient: (value 0..1, d/dx, d/dy)
 vec3 vnd(vec2 x){vec2 i=floor(x),f=fract(x),u=f*f*f*(f*(f*6.-15.)+10.),du=30.*f*f*(f*(f-2.)+1.);
@@ -3302,7 +3447,7 @@ vec3 vnd(vec2 x){vec2 i=floor(x),f=fract(x),u=f*f*f*(f*(f*6.-15.)+10.),du=30.*f*
 float hg(float c,float g){float g2=g*g;return (1.-g2)/(12.566*pow(1.+g2-2.*g*c,1.5));} // Henyey-Greenstein phase
 float phase(float c){return mix(hg(c,.6),hg(c,-.2),.3)*12.566;}                           // cloud: strong forward lobe, a little back; isotropic = 1
 // the photo's sky just above the horizon (about .35 degree up, blurred a little across): never reaches the mirrored rows below it
-vec3 horizon(vec3 d){return textureLod(uMap,vec2(fract((atan(d.z,d.x)+uTurn)/6.2831853+.5),.502),3.).rgb*uGrade*uLift;}
+vec3 horizon(vec3 d){return textureLod(uMap,vec2(fract((atan(d.z,d.x)+uTurn)/6.2831853+.5),.502),uLod).rgb*uGrade*uLift;}
 // the haze in direction d: above the horizon the photo's horizon colour; below it the far deck, brighter and whiter, faintly streaked,
 // glowing warm on the sun's side. The clouds fade into exactly this, and the dome shows it below the horizon
 vec3 haze(vec3 d){
@@ -3397,11 +3542,11 @@ void main(){
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
-function buildHeaven(C,key){
+function buildHeaven(C){
   const P=C.photo,K=C.clouds,root=new THREE.Group();root.visible=false;scene.add(root);
   const ph=new THREE.DataTexture(new Uint8Array([200,214,232,255]),1,1);ph.colorSpace=THREE.SRGBColorSpace;ph.needsUpdate=true; // until the photo comes
   const col=(a,k=1)=>new THREE.Vector3(...a).multiplyScalar(k);
-  const U={uT:{value:0},uMap:{value:ph},uTurn:{value:photoTurn(P)},uL:{value:photoSun(P).normalize()},
+  const U={uT:{value:0},uMap:{value:ph},uLod:{value:3},uTurn:{value:photoTurn(P)},uL:{value:photoSun(P).normalize()},
     uSun:{value:col(K.sun,K.sunK)},uSky:{value:col(K.sky)},uDeck:{value:col(K.deck)},uGrade:{value:col(K.grade)},uOct:{value:K.octaves},
     uAmp:{value:K.amp},uLift:{value:K.lift},uBase:{value:K.base},uScale:{value:K.scale},uHaze:{value:K.haze},uR:{value:K.radius},uDomeR:{value:K.dome},uWind:{value:new THREE.Vector2(...K.wind)}};
   const vert='varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}';
@@ -3427,13 +3572,14 @@ function buildHeaven(C,key){
       uniforms:{...U,uOp:{value:op},uSeed:{value:seed}},vertexShader:vert,fragmentShader:HEAVEN_WISP_FRAG,transparent:true,depthWrite:false,toneMapped:false}));
     m.position.y=y;m.frustumCulled=false;m.renderOrder=UNDER_FIGURE-4;m.userData.noAO=m.userData.noDOF=true;root.add(m)} // drawn first of the see-through things: under every board effect
   // the light for the pieces: the photo sky above, the sunlit deck below, seen from the board; made now from the stand-in, again with the photo
-  const envScene=new THREE.Scene();envScene.add(new THREE.Mesh(domeG,sky(true)));
-  let envRT=null;const makeEnv=()=>{const old=envRT;envRT=pmrem.fromScene(envScene,0,.1,K.dome*2);const env=root.userData.env=envRT.texture;
-    if(world===key)scene.environment=env;old?.dispose()};
+  const envScene=new THREE.Scene(),envSky=sky(true);envSky.uniforms={...U,uMap:{value:ph}};envScene.add(new THREE.Mesh(domeG,envSky));
+  let envRT=null;const makeEnv=()=>{const old=envRT;envRT=pmrem.fromScene(envScene,0,.1,K.dome*2);root.userData.env=envRT.texture;
+    if(built[world]===root)lightFrom(root);old?.dispose()};
   makeEnv();
-  new THREE.TextureLoader().loadAsync(P.file).then(tex=>{tex.colorSpace=THREE.SRGBColorSpace;tex.wrapS=THREE.RepeatWrapping; // repeat: the blurred horizon wraps round
-    U.uMap.value=tex;ph.dispose();makeEnv();
-  }).catch(e=>console.warn('World photo unavailable',P.file,e));
+  photoWhileShown(root,P,tex=>{tex.wrapS=THREE.RepeatWrapping;U.uMap.value=tex;U.uLod.value=Math.log2(tex.image.width/512)}, // repeat: the blurred horizon wraps round
+    ()=>{U.uMap.value=ph});
+  photoLight(P).then(t=>{t.wrapS=THREE.RepeatWrapping;envSky.uniforms.uMap.value=t;makeEnv();envSky.uniforms.uMap.value=ph;t.dispose()})
+    .catch(e=>console.warn('World light unavailable',P.file,e));
   root.userData.update=dt=>{U.uT.value+=Math.min(dt,.1)}; // accumulated: no jump on the hour
   return root}
 /* ---------- interrogation room: a police interview room, all procedural (canvas textures), at a real room's size (3.7 x 3.7 m, 2.7 m
@@ -3651,9 +3797,12 @@ const BUILD={dim:buildDimension,yin:buildYin,sea:buildSea,woods:buildPhoto,plain
 const WORLD_BTN={room:'worldRoom',dim:'worldDim',sea:'worldSea',woods:'worldWoods',plains:'worldPlains',city:'worldCity',yin:'worldYin',heaven:'worldHeaven',interro:'worldInterro'};
 let applyOrbit=()=>{}; // set once the orbit controls exist (the first setWorld runs before them)
 const env0={map:scene.environment,k:scene.environmentIntensity},sunAt0=sun.position.clone();
+// a world's own environment, turned with its photo (userData.envTurn); the studio's, unturned, where it has none or it is still loading
+function lightFrom(root){const u=root?.userData;scene.environment=u?.env??env0.map;scene.environmentRotation.set(0,u?.env&&u.envTurn||0,0);
+  scene.environmentIntensity=u?.env?WORLD[world].envK??env0.k:env0.k}
 function setWorld(k){world=k in WORLD?k:'room';const C={...LIGHT0,...WORLD[world]},float=floating=!C.table;
-  if(BUILD[world]&&!built[world])built[world]=BUILD[world](C,world);for(const[w,r]of Object.entries(built))r.visible=w===world;
-  const env=built[world]?.userData.env;scene.environment=env??env0.map;scene.environmentIntensity=C.envK??env0.k;
+  if(BUILD[world]&&!built[world])built[world]=BUILD[world](C,world);for(const[w,r]of Object.entries(built)){r.visible=w===world;r.userData[w===world?'enter':'leave']?.()}
+  lightFrom(built[world]);
   if(C.photo)photoSun(C.photo,sun.position);else sun.position.copy(sunAt0); // where the light comes from: the photo's own sun, in the photo worlds
   const fl=scene.getObjectByName('roomFloor');if(fl)fl.visible=world==='room';for(const o of tableParts)o.visible=!float&&!C.ownTable; // without a table (the dimension, the sea, the plains) the board floats on its own
   fish.visible=C.fish!==false;if(!fish.visible&&fishJump){fishJump=null;land()} // a leap under way when it leaves lands its move at once
@@ -3781,8 +3930,18 @@ const resize=()=>{const fw=fig.clientWidth,fh=fig.clientHeight,[w,h]=vid?[vid.w,
   if(composer){composer.setPixelRatio(renderer.getPixelRatio());composer.setSize(w,h)}
   camera.aspect=w/h;camera.fov=w<h?55:40;camera.updateProjectionMatrix()};
 const ro=new ResizeObserver(resize);ro.observe(fig);resize();camHome(true); // the first framing needs the figure's real shape
+// the retired hooded figure left two spotlights of its own in the scene (one of them 700 cd, cool, without a shadow, straight onto White's
+// back ranks): they washed every shadow out of the white pieces, in every world. They shine only while the figure is there
+for(const o of scene.children)if(o.isSpotLight)o.visible=figureOn;
+// the pieces cast their shadow with the side the light meets, not with their far side as three does by default: that left a bright ring of
+// light between a base and its own shadow. A new piece material needs the same (shadowSide:THREE.FrontSide)
+for(const m of[mats.w,mats.b,toon.w,toon.b,groove.w,groove.b,toonGroove.w,toonGroove.b])m.shadowSide=THREE.FrontSide;
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const timer=new THREE.Timer();timer.connect(document);
+// the graphics card can drop the page (a driver update, sleep, too many tabs). three brings back what it can upload again; what was drawn once
+// into a texture is gone, so the studio and the worlds' scenery with their own light are made anew
+renderer.domElement.addEventListener('webglcontextrestored',()=>{env0.map=studioEnv();for(const k of Object.keys(built)){scene.remove(built[k]);delete built[k]}
+  setWorld(world);renderer.shadowMap.needsUpdate=true;resize()});
 renderer.setAnimationLoop(()=>{
   timer.update();const dt=Math.min(timer.getDelta(),.25);
   for(const g of meshes.values()){const a=g.userData.anim;if(!a)continue;
@@ -3793,7 +3952,8 @@ renderer.setAnimationLoop(()=>{
   if(landing?.glide&&!landing.glide.userData.anim)land(); // a piece moving on its own lands as its glide ends
   updateCam(dt);
   updateFish(dt,timer.getElapsed());updateWobble(timer.getElapsed());updateWorld(dt,timer.getElapsed());updateHood(dt,timer.getElapsed());updateFx(dt);updateEyes(dt);updateArrows(dt);updateEmblem(dt,timer.getElapsed());updatePlaque(dt);updateSheet(dt);updateEvalBar(dt);updateSubtitle(dt);
-  if(flat){}else if(composer&&hd)composer.render();else{renderer.render(scene,camera);renderer.autoClear=false;renderer.render(overlay,camera);renderer.autoClear=true}
+  sun.shadow.radius=hd?SUN.soft[world]??SUN.soft.room:2;
+  if(flat){}else if(composer&&hd)composer.render();else if(plainMono&&mono.enabled)plainMono();else{renderer.render(scene,camera);renderer.autoClear=false;renderer.render(overlay,camera);renderer.autoClear=true}
   if(vid)videoFrame();
 });
 $('loading').remove();
